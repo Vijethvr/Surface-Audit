@@ -1402,7 +1402,7 @@ try {
   assert.equal(staleMethodSave.response.status,409);
   const afterMethod=await request(methodRoot);
   assert.equal(afterMethod.body.reviews.length,1);
-  assert.equal(afterMethod.body.reviews[0].stale,false);
+  assert.equal(afterMethod.body.reviews[0].stale,false,JSON.stringify(afterMethod.body.reviews[0]));
   assert.equal(afterMethod.body.reviews[0].content.conclusion,"REVIEWED_WITH_LIMITATIONS");
   assert.equal(afterMethod.body.reviews[0].worksheet.expandedUncertainty,10);
   const afterMethodSuff=await request(suffRoot);
