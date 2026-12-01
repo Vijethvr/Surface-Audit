@@ -1,7 +1,6 @@
 import {createHash} from "node:crypto";
 import {z} from "zod";
 import {prisma} from "@/lib/db";
-import {defaultRequirements} from "@/lib/audit-report";
 import {digestProcedure} from "@/lib/procedure-intelligence";
 import {transcript} from "@/lib/procedure-dialogue";
 import {evidenceDigest} from "@/lib/evidence-vault";
