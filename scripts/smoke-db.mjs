@@ -1188,8 +1188,8 @@ try {
   assert.equal(smapAfterOverride.body.standards.find(x=>x.id===firstStd.id).decision.designation,
     "Customer-approved alternate edition 2018");
   assert.equal(smapAfterOverride.body.decisionCount,2);
-  const history=await request("/api/audits/"+encodeURIComponent(smapId)+"/events");
-  assert.equal(history.body.events.filter(x=>x.action==="SMAP_STANDARD_APPLICABILITY_RECORDED").length,2);
+  const smapEventHistory=await request("/api/audits/"+encodeURIComponent(smapId)+"/events");
+  assert.equal(smapEventHistory.body.events.filter(x=>x.action==="SMAP_STANDARD_APPLICABILITY_RECORDED").length,2);
   const immutableStandards=new IntegrityPrismaClient();
   try{
    await assert.rejects(immutableStandards.auditStandardDecision.update({where:{id:recorded.body.id},
