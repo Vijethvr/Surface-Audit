@@ -1337,6 +1337,99 @@ try {
   assert.equal(unrelatedSuff.response.status,409);
   const suffEvents=await request("/api/audits/"+encodeURIComponent(smapId)+"/events");
   assert.equal(suffEvents.body.events.filter(x=>x.action==="SMAP_TECHNICAL_SUFFICIENCY_REVIEWED").length,1);
+
+  // v4.2 instrument-method verification studio:
+  // contact stylus and areal optical family applicability, exact check package,
+  // constrained independent-input uncertainty math, immutable source-bound
+  // reviews, report gating and no automatic conformity decision.
+  const methodRoot="/api/audits/"+encodeURIComponent(smapId)+"/method-studio";
+  const methodInitial=await request(methodRoot);
+  assert.equal(methodInitial.response.status,200,JSON.stringify(methodInitial.body));
+  assert.equal(methodInitial.response.headers.get("cache-control"),"private, no-store");
+  assert.deepEqual(methodInitial.body.families.map(x=>x.key),["STYLUS"]);
+  assert.equal(methodInitial.body.mode,"PROFILE");
+  assert.ok(methodInitial.body.assets.some(a=>a.id===smapAsset.id&&a.valid));
+  assert.equal(methodInitial.body.reviews.length,0);
+  const arealMethods=await request("/api/audits/"+encodeURIComponent(smapArealProject.body.auditIds[0])+"/method-studio");
+  assert.equal(arealMethods.response.status,200);
+  assert.deepEqual(arealMethods.body.families.map(x=>x.key),["CONFOCAL","INTERFEROMETRY","FOCUS_VARIATION"]);
+  assert.equal(arealMethods.body.mode,"AREAL");
+  const invalidFamily=await request(methodRoot,{method:"POST",body:JSON.stringify({
+    expectedRevision:methodInitial.body.audit.revision,family:"CONFOCAL"
+  })});
+  assert.equal(invalidFamily.response.status,400);
+  const checklist=methodInitial.body.families[0].checks.map(c=>({
+    code:c.code,status:"REVIEWED",
+    observation:"Verified this instrument characteristic against the actual synthetic measurement settings, surface type and intended feature scale.",
+    evidenceReference:"SYN-METHOD-2027-01, technical review appendix for "+c.code
+  }));
+  const methodRequest={
+    expectedRevision:methodInitial.body.audit.revision,
+    family:"STYLUS",measurementId:"PROFILE-MEAS-2027-01",
+    instrumentId:"STYLUS-UNIT-01",procedureId:"SOP-PROFILE Rev A",
+    acquisitionSettings:"Traversed the surface at a documented speed and evaluation length, with stylus tip radius and orientation recorded; this is fictional.",
+    processingSettings:"Preserved the raw profile and reviewed software version, form removal, filter settings and reported roughness parameters.",
+    limitations:"Operator has not independently reproduced every surface-parameter calculation; laboratory-specific settings remain subject to review.",
+    sourceFileIds:[smapAsset.id],checks:checklist,
+    uncertainty:{
+      measurand:"Ra",unit:"µm",independenceAssumed:true,
+      assumptionRationale:"For this synthetic linear model, the two uncertainty inputs are explicitly assumed uncorrelated; this does not establish validity for real samples.",
+      components:[
+       {label:"Repeatability",standardUncertainty:3,sensitivity:1,basis:"Synthetic independent Type A repeatability test",kind:"TYPE_A"},
+       {label:"Calibration",standardUncertainty:4,sensitivity:1,basis:"Synthetic independent Type B calibration assessment",kind:"TYPE_B"}
+      ],coverageFactor:2
+    },
+    conclusion:"REVIEWED_WITH_LIMITATIONS",
+    reviewerRationale:"The specified method-family checks were reviewed against the synthetic technical source. Remaining sample-specific and model validity limits are acknowledged."
+  };
+  const duplicateSourceMethod=await request(methodRoot,{method:"POST",body:JSON.stringify({...methodRequest,sourceFileIds:[smapAsset.id,smapAsset.id]})});
+  assert.equal(duplicateSourceMethod.response.status,400);
+  const invalidCheckMethod=await request(methodRoot,{method:"POST",body:JSON.stringify({
+    ...methodRequest,checks:[...checklist].reverse()
+  })});
+  assert.equal(invalidCheckMethod.response.status,400);
+  const invalidUncertaintyMethod=await request(methodRoot,{method:"POST",body:JSON.stringify({
+    ...methodRequest,uncertainty:{...methodRequest.uncertainty,independenceAssumed:false}
+  })});
+  assert.equal(invalidUncertaintyMethod.response.status,400);
+  const recordedMethod=await request(methodRoot,{method:"POST",body:JSON.stringify(methodRequest)});
+  assert.equal(recordedMethod.response.status,201,JSON.stringify(recordedMethod.body));
+  assert.equal(recordedMethod.body.revision,methodRequest.expectedRevision+1);
+  assert.equal(recordedMethod.body.worksheet.combinedStandardUncertainty,5);
+  assert.equal(recordedMethod.body.worksheet.expandedUncertainty,10);
+  assert.equal(recordedMethod.body.worksheet.model.startsWith("Uncorrelated"),true);
+  const staleMethodSave=await request(methodRoot,{method:"POST",body:JSON.stringify(methodRequest)});
+  assert.equal(staleMethodSave.response.status,409);
+  const afterMethod=await request(methodRoot);
+  assert.equal(afterMethod.body.reviews.length,1);
+  assert.equal(afterMethod.body.reviews[0].stale,false);
+  assert.equal(afterMethod.body.reviews[0].content.conclusion,"REVIEWED_WITH_LIMITATIONS");
+  assert.equal(afterMethod.body.reviews[0].worksheet.expandedUncertainty,10);
+  const afterMethodSuff=await request(suffRoot);
+  assert.equal(afterMethodSuff.response.status,200);
+  assert.equal(afterMethodSuff.body.metrics.methodPackages,1);
+  assert.equal(afterMethodSuff.body.metrics.methodPackageReviewed,true);
+  assert.equal(afterMethodSuff.body.metrics.verified,0,"The method package must not auto-verify SMAP criteria");
+  const methodReport=await request("/api/audits/"+encodeURIComponent(smapId)+"/report");
+  assert.equal(methodReport.response.status,200);
+  assert.equal(methodReport.body.report.methodVerification.recordedPackages,1);
+  assert.equal(methodReport.body.report.methodVerification.fullyReviewedWithLimitations,true);
+  const badMethodForAreal=await request("/api/audits/"+encodeURIComponent(smapArealProject.body.auditIds[0])+"/method-studio",{
+    method:"POST",body:JSON.stringify({...methodRequest,expectedRevision:arealMethods.body.audit.revision})
+  });
+  assert.equal(badMethodForAreal.response.status,400);
+  const methodDb=new IntegrityPrismaClient();
+  try{
+   await assert.rejects(methodDb.methodVerificationReview.update({
+    where:{id:recordedMethod.body.id},data:{family:"INTERFEROMETRY"}
+   }),/history is append-only|constraint|P2004/i);
+   await assert.rejects(methodDb.methodVerificationReview.delete({where:{id:recordedMethod.body.id}}),
+    /history is append-only|constraint|P2004/i);
+  }finally{await methodDb.$disconnect()}
+  const methodHistory=await request("/api/audits/"+encodeURIComponent(smapId)+"/events");
+  assert.ok(methodHistory.body.events.some(e=>e.action==="METHOD_VERIFICATION_REVIEWED"));
+  const notSmapMethod=await request("/api/audits/"+encodeURIComponent(guidedId)+"/method-studio");
+  assert.equal(notSmapMethod.response.status,409);
   const logout=await request("/api/auth/logout",{method:"POST",body:"{}"});
   assert.equal(logout.response.status,200);
   sessionCookie="";
@@ -1352,6 +1445,8 @@ try {
   assert.equal((await request(sourceRoot)).response.status,401);
   assert.equal((await request(smapRoot)).response.status,401);
   assert.equal((await request(suffRoot)).response.status,401);
+  assert.equal((await request(methodRoot)).response.status,401);
+  assert.equal((await request(methodRoot,{method:"POST",body:"{}"})).response.status,401);
   assert.equal((await request(suffRoot,{method:"POST",body:"{}"})).response.status,401);
   assert.equal((await request(smapRoot,{method:"POST",body:"{}"})).response.status,401);
   assert.equal((await request(sourceRoot,{method:"POST",body:"{}"})).response.status,401);
