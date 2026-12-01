@@ -45,7 +45,7 @@ export default function AuditCopilot({params}:{params:Promise<{id:string}>}){
    <p className="eyebrow">SURFACE AUDIT · CONVERSATIONAL PROCEDURE INTELLIGENCE</p>
    <h1>Explain your work. Build the audit together.</h1>
    <p>{data?.audit.title??"Audit copilot"} · {data?.audit.client??"Client"} · audit revision {data?.audit.revision??"—"}</p></div>
-   <div className="copilot-links"><Link href={"/audits/"+encodeURIComponent(id)+"/procedure?from=dialogue"}>Review and populate audit sections</Link><Link href={"/reports/"+encodeURIComponent(id)}>Draft report</Link></div></header>
+   <div className="copilot-links"><Link href={"/audits/"+encodeURIComponent(id)+"/evidence-intelligence"}>Evidence intelligence · Source review</Link><Link href={"/audits/"+encodeURIComponent(id)+"/procedure?from=dialogue"}>Review and populate audit sections</Link><Link href={"/reports/"+encodeURIComponent(id)}>Draft report</Link></div></header>
   <div className="storage-banner">Internal development assistant. Notes are stored locally and are not evidence of a completed procedure. AI processing is separately opt-in; the final assessment requires human verification and review.</div>
   {error&&<p role="alert" className="storage-error">{error} <button className="secondary" type="button" onClick={()=>void reload().catch(()=>{})}>Reload</button></p>}
   {notice&&<p role="status" className="storage-banner">{notice}</p>}
