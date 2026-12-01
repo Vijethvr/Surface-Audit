@@ -54,7 +54,7 @@ export default function Sufficiency({params}:{params:Promise<{id:string}>}){
    <p className="eyebrow">SURFACE AUDIT · EVIDENCE SUFFICIENCY & TECHNICAL VERIFICATION</p>
    <h1>What is actually supported?</h1>
    <p>{board?.audit.title??"Technical review"} · {board?.audit.client??"Client"} · audit revision {board?.audit.revision??"—"}</p></div>
-   <div className="suff-links"><Link href={"/audits/"+encodeURIComponent(id)+"/evidence-intelligence"}>Inspect original evidence</Link>
+   <div className="suff-links"><Link href={"/audits/"+encodeURIComponent(id)+"/method-studio"}>Measurement Method Studio</Link><Link href={"/audits/"+encodeURIComponent(id)+"/evidence-intelligence"}>Inspect original evidence</Link>
     <Link href={"/audits/"+encodeURIComponent(id)+"/copilot"}>Procedure dialogue</Link>
     <Link href={"/audits/"+encodeURIComponent(id)+"/execute"}>Guided execution</Link></div></header>
   <div className="storage-banner">An uploaded file is not proof of performance. VERIFIED is a documented expert attestation of the specific technical check, not an automatic compliance claim, accredited measurement or certificate. Source changes invalidate earlier conclusions.</div>
