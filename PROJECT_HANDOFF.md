@@ -261,3 +261,18 @@ PR #35 v3.8 Evidence Intelligence verified **merged** at `c9d584235a3f98114550d3
 - `scripts/smoke-db.mjs` now generates both profile and areal projects via real API, validates frozen modes/reference sets and technical phase depth, rejects unknown standards/edition tampering, tests contractual overrides, revision conflicts, retained decisions, append-only PostgreSQL triggers, report readiness and anonymous access.
 
 Before returning to user: verify both required CI jobs on **final head SHA**, mark PR ready only when green; never merge yourself. Future evolution: clause-level technical interpretation after licensed standard review, specific instrument-family modules, evidence sufficiency state separated from conformity decisions, standards edition tracking and SMAP expert acceptance testing. **No normative conformance or accreditation claims.**
+
+
+## v4.1 — Technical Evidence Sufficiency (December 1, 2026)
+
+PR #36 SMAP was confirmed merged at `50e7e1dbb00af1fb42339bd035268b2f8a8adb57`. Feature branch `feat/technical-evidence-sufficiency-v4.1` adds criterion-level provenance and documented evidence sufficiency.
+
+Technical module `src/lib/technical-sufficiency.ts` projects frozen SMAP questions, linked original evidence, documented procedure, prior source relevance reviews, governing publications, and current audit answers. Evidence maturity is distinguished as undescribed, described, documented, pending review, verified by human attestation, technical exception, further evidence needed, not applicable, stale review, or failed integrity. Exact per-criterion SHA-256 source-basis digests invalidate earlier technical conclusions when the procedure, files, evidence review, standards applicability, or audit answer changes.
+
+New `TechnicalSufficiencyReview` and migration `20261201162000_technical_sufficiency` record append-only operator assessments. New authenticated `GET/POST /api/audits/[id]/sufficiency` accepts explicit human rationale and technical verification details, enforces audit revision and source-digest agreement, and limits VERIFIED to a source with valid checksum, current positive document relevance review, and decided publication applicability. Audit events record the new review and digest. No automatic conformity finding or approval occurs.
+
+New technical review page `/audits/[id]/sufficiency` presents maturity, blockers, original-source downloads, review state, and criterion-specific next questions. Links added from SMAP, Guided Execution, the Copilot, and Evidence Intelligence. SMAP reports include current evidence maturity, and a positive Conforms answer requires a current VERIFIED technical sufficiency attestation before closure readiness. Legacy audit templates retain previous behavior.
+
+Extended real PostgreSQL integration test verifies initial absence of source, file upload, positive relevance review, standards decisions, technical attestation, stale note after a procedure change, revocation of report readiness, forged source rejection, DB-enforced immutable review history, and unauthenticated denial.
+
+Safety boundary: local-development synthetic data, human attestation not independent evidence authenticity, surface-parameter calculation or ISO compliance. Next milestones can introduce method-specific instrument verification modules and validated data-processing tests. Confirm full CI on final commit and leave PR for user merge.
