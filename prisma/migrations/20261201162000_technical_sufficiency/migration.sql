@@ -12,7 +12,7 @@ CREATE TABLE "TechnicalSufficiencyReview" (
  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
  CONSTRAINT "TechnicalSufficiencyReview_pkey" PRIMARY KEY ("id")
 );
-CREATE INDEX "TechnicalSufficiencyReview_auditId_requirementCode_createdAt_idx"
+CREATE INDEX "TechnicalSufficiencyReview_auditId_requirementCode_createdA_idx"
  ON "TechnicalSufficiencyReview"("auditId","requirementCode","createdAt");
 ALTER TABLE "TechnicalSufficiencyReview" ADD CONSTRAINT "TechnicalSufficiencyReview_auditId_fkey"
  FOREIGN KEY ("auditId") REFERENCES "Audit"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
