@@ -127,7 +127,7 @@ export function summarizeMethodReview(record:MethodRecord,assets:Array<{id:strin
  const v=content.data;
  const source=v.sourceFileIds.map(id=>assets.find(a=>a.id===id)).filter((a):a is typeof assets[number]=>Boolean(a));
  const missing=source.length!==v.sourceFileIds.length;
- const digest=methodDigest({family:record.family,content:record.content,assetDigests:source.map(a=>({...a})).sort((a,b)=>a.id.localeCompare(b.id))});
+ const digest=methodDigest({family:record.family,content:record.content,assetDigests:source.map(a=>({id:a.id,sha256:a.sha256,valid:a.valid})).sort((a,b)=>a.id.localeCompare(b.id))});
  return {id:record.id,family:record.family,stale:missing||record.sourceDigest!==digest,invalid:false,
   reason:missing?"Source file unavailable":record.sourceDigest===digest?"Source fingerprint unchanged":"Source fingerprint differs",
   actor:record.actor,createdAt:record.createdAt,sourceDigest:record.sourceDigest,
