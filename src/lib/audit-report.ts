@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import {evidenceDigest} from "@/lib/evidence-vault";
+import {smapPhases,smapStandards,type SmapCriterion} from "@/lib/smap";
 
 export const defaultRequirements=[
   {code:"REQ-01",text:"Drawing and specification requirements identified"},
@@ -14,7 +15,7 @@ export const defaultRequirements=[
 
 type ResponseEntry={answer?:string;comment?:string;reference?:string};
 type Assessment={answers?:Record<string,ResponseEntry>;summary?:string;reviewer?:string};
-type Criteria={code:string;text:string};
+type Criteria={code:string;text:string;phase?:string;expectedEvidence?:string;verificationMethod?:string;standards?:string[];applicability?:string;source?:string};
 export async function buildAuditReport(id:string){
  const audit=await prisma.audit.findUnique({where:{id},include:{
   client:true,project:true,record:true,
@@ -22,14 +23,30 @@ export async function buildAuditReport(id:string){
   evidenceReferences:{orderBy:{createdAt:"asc"}},
   evidenceAssets:{orderBy:{createdAt:"asc"}},
   findings:{include:{actions:{orderBy:{createdAt:"asc"}}},orderBy:{createdAt:"asc"}},
-  events:{orderBy:{createdAt:"asc"},take:500}
+  events:{orderBy:{createdAt:"asc"},take:500},
+  standardDecisions:{orderBy:[{createdAt:"desc"},{id:"desc"}],take:500}
  }});
  if(!audit)return null;
  const snapshot=audit.templateSnapshot as {title?:string;revision?:string;criteria?:Criteria[]}|null;
  const requirements=Array.isArray(snapshot?.criteria)?snapshot.criteria:Array.from(defaultRequirements);
  const content=(audit.record?.content??{}) as Assessment;
  const answers=content.answers??{};
+ const smap=Boolean(snapshot?.criteria?.length&&requirements.every(r=>r.source==="ORIGINAL_SMAP_INTERPRETATION"));
+ const standardsUsed=[...new Set(requirements.flatMap(r=>r.standards??[]))];
+ const standardDecisions=new Map<string,(typeof audit.standardDecisions)[number]>();
+ for(const d of audit.standardDecisions)if(!standardDecisions.has(d.standardId))standardDecisions.set(d.standardId,d);
+ const standardsRegister=smap?smapStandards.filter(st=>standardsUsed.includes(st.id)).map(st=>({
+  id:st.id,designation:st.designation,role:st.role,
+  decision:standardDecisions.get(st.id)?{disposition:standardDecisions.get(st.id)!.disposition,
+   governingDesignation:standardDecisions.get(st.id)!.designation,
+   governingDocument:standardDecisions.get(st.id)!.governingDocument,
+   rationale:standardDecisions.get(st.id)!.rationale,
+   actor:standardDecisions.get(st.id)!.actor,createdAt:standardDecisions.get(st.id)!.createdAt}:null
+ })):[];
  const blockers:string[]=[];
+ if(smap)for(const standard of standardsRegister)if(!standard.decision)
+  blockers.push("SMAP reference "+standard.designation+" requires a documented applicability decision.");
+
  for(const asset of audit.evidenceAssets){
   if(evidenceDigest(Buffer.from(asset.bytes))!==asset.sha256 || asset.sizeBytes!==asset.bytes.length)blockers.push("Evidence file "+asset.id+" failed integrity validation.");
  }
@@ -57,12 +74,24 @@ export async function buildAuditReport(id:string){
   template:{title:snapshot?.title??"Demonstration checklist",revision:snapshot?.revision??"demo-v0.2"},
   reviewer:content.reviewer??"",summary:content.summary??"",
   requirements:requirements.map(r=>({code:r.code,title:r.text,
+   ...(smap?{phase:r.phase,expectedEvidence:r.expectedEvidence,verificationMethod:r.verificationMethod,
+    candidateStandards:r.standards,applicability:r.applicability,interpretation:"Original SMAP audit question, not an ISO clause"}:{}),
    assessment:answers[r.code]?.answer??"Not assessed",observation:answers[r.code]?.comment??"",reference:answers[r.code]?.reference??"",
    evidenceReferences:audit.evidenceReferences.filter(e=>e.requirementCode===r.code).map(e=>({reference:e.reference,description:e.description})),
    evidenceFiles:audit.evidenceAssets.filter(e=>e.requirementCode===r.code).map(e=>({id:e.id,filename:e.filename,mimeType:e.mimeType,sizeBytes:e.sizeBytes,sha256:e.sha256,createdAt:e.createdAt})),
    findings:audit.findings.filter(f=>f.requirementCode===r.code).map(f=>({id:f.id,title:f.title,description:f.description,severity:f.severity,status:f.status,
     actions:f.actions.map(a=>({description:a.description,owner:a.owner,dueDate:a.dueDate,status:a.status,closureEvidence:a.closureEvidence,verifiedBy:a.verifiedBy,verifiedAt:a.verifiedAt}))}))
   })),
+  methodologyAssurance:smap?{
+   protocol:"Surface Measurement Assurance Protocol",
+   edition:snapshot?.revision??"Unspecified",
+   mode:(requirements[0] as SmapCriterion).applicability,
+   publicationDecisions:standardsRegister,
+   phases:smapPhases.map(p=>({id:p.id,title:p.title,
+    required:requirements.filter(c=>c.phase===p.id).length,
+    assessed:requirements.filter(c=>c.phase===p.id&&answers[c.code]?.answer&&answers[c.code]?.answer!=="Not assessed").length})),
+   notice:"Standards are candidate references; individual clause applicability must be verified by a qualified auditor."
+  }:null,
   equipment:audit.equipmentLinks.map(l=>({identifier:l.equipment.identifier,name:l.equipment.name,calibrationReference:l.equipment.calibrationReference,calibrationDue:l.equipment.calibrationDue})),
   counts:{assessed,total:requirements.length,findings:audit.findings.length,openFindings:audit.findings.filter(f=>f.status!=="CLOSED").length,evidenceReferences:audit.evidenceReferences.length,evidenceFiles:audit.evidenceAssets.length},
   readiness:{ready:blockers.length===0,blockers},
