@@ -28,7 +28,7 @@ export async function buildAuditReport(id:string){
  }});
  if(!audit)return null;
  const snapshot=audit.templateSnapshot as {title?:string;revision?:string;criteria?:Criteria[]}|null;
- const requirements=Array.isArray(snapshot?.criteria)?snapshot.criteria:Array.from(defaultRequirements);
+ const requirements:Criteria[]=Array.isArray(snapshot?.criteria)?snapshot.criteria:Array.from(defaultRequirements);
  const content=(audit.record?.content??{}) as Assessment;
  const answers=content.answers??{};
  const smap=Boolean(snapshot?.criteria?.length&&requirements.every(r=>r.source==="ORIGINAL_SMAP_INTERPRETATION"));
