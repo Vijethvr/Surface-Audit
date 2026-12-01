@@ -39,6 +39,7 @@ model Audit {
   reportSnapshot AuditReportSnapshot?
   reviews AuditReview[]
   dialogue ProcedureDialogue?
+  evidenceReviews EvidenceReview[]
   createdAt  DateTime     @default(now())
   updatedAt  DateTime     @updatedAt
 
@@ -346,4 +347,23 @@ model ProcedureDialogueTurn {
  createdAt DateTime @default(now())
  @@unique([dialogueId,sequence])
  @@index([dialogueId,createdAt])
+}
+
+  
+// Human review of one source document in one audit requirement context.
+// A review is an operator attestation, not automatic evidence validity.
+model EvidenceReview {
+ id String @id @default(cuid())
+ auditId String
+ audit Audit @relation(fields:[auditId],references:[id],onDelete:Restrict)
+ assetId String
+ requirementCode String
+ assetSha256 String
+ procedureSha256 String
+ disposition String
+ rationale String
+ reviewedBy String
+ createdAt DateTime @default(now())
+ @@index([auditId,requirementCode,createdAt])
+ @@index([assetId])
 }
