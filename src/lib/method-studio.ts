@@ -112,7 +112,7 @@ export function methodDigest(value:{family:string;content:unknown;assetDigests:A
  return createHash("sha256").update(JSON.stringify(value)).digest("hex");
 }
 export function summarizeMethodReview(record:MethodRecord,assets:Array<{id:string;sha256:string;valid:boolean}>){
- const content=methodInput.omit({expectedRevision:true}).safeParse(record.content);
+ const content=methodInput.safeParse({...record.content as object,expectedRevision:0});
  if(!content.success)return {id:record.id,family:record.family,stale:true,invalid:true,
   reason:"Stored review does not satisfy current package schema",actor:record.actor,createdAt:record.createdAt,
   sourceDigest:record.sourceDigest,content:null,worksheet:null};
