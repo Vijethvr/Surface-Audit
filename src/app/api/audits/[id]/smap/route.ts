@@ -66,7 +66,7 @@ export async function POST(request:Request,ctx:{params:Promise<{id:string}>}){
  const loaded=await load(id);
  if(!loaded)return NextResponse.json({error:"Audit not found"},{status:404,headers});
  if(!loaded.template)return NextResponse.json({error:"Not a SMAP audit"},{status:409,headers});
- const referenced=new Set(loaded.criteria.flatMap(c=>c.standards));
+ const referenced=new Set<string>(loaded.criteria.flatMap(c=>c.standards));
  if(!referenced.has(v.standardId))return NextResponse.json({error:"Standard not referenced by this frozen audit"},{status:400,headers});
  // The published catalog record is never replaced by a contractual override;
  // the auditor must record the alternative edition explicitly.
