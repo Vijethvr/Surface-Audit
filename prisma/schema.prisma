@@ -41,6 +41,7 @@ model Audit {
   dialogue ProcedureDialogue?
   evidenceReviews EvidenceReview[]
   standardDecisions AuditStandardDecision[]
+  sufficiencyReviews TechnicalSufficiencyReview[]
   createdAt  DateTime     @default(now())
   updatedAt  DateTime     @updatedAt
 
@@ -383,4 +384,21 @@ model AuditStandardDecision {
  actor String
  createdAt DateTime @default(now())
  @@index([auditId,standardId,createdAt])
+}
+
+// Operator-authored assurance conclusion for a frozen audit criterion.
+// Never automatically creates a conformity decision. Old conclusions persist.
+model TechnicalSufficiencyReview {
+ id String @id @default(cuid())
+ auditId String
+ audit Audit @relation(fields:[auditId],references:[id],onDelete:Restrict)
+ requirementCode String
+ state String
+ assetId String?
+ sourceDigest String
+ rationale String
+ verificationPerformed String
+ actor String
+ createdAt DateTime @default(now())
+ @@index([auditId,requirementCode,createdAt])
 }
