@@ -108,8 +108,16 @@ export function uncertaintyWorksheet(value:MethodInput["uncertainty"]){
   })),model:"Uncorrelated linearized RSS, independent input quantities; coverage factor chosen by operator",
   caveat:"Illustrative worksheet only. Does not evaluate correlations, systematic model bias, nonlinear propagation, effective degrees of freedom or statistical coverage."};
 }
+function canonical(value:unknown):unknown{
+ if(Array.isArray(value))return value.map(canonical);
+ if(value!==null&&typeof value==="object"){
+  const obj=value as Record<string,unknown>;
+  return Object.fromEntries(Object.keys(obj).sort().map(key=>[key,canonical(obj[key])]));
+ }
+ return value;
+}
 export function methodDigest(value:{family:string;content:unknown;assetDigests:Array<{id:string;sha256:string;valid:boolean}>}){
- return createHash("sha256").update(JSON.stringify(value)).digest("hex");
+ return createHash("sha256").update(JSON.stringify(canonical(value))).digest("hex");
 }
 export function summarizeMethodReview(record:MethodRecord,assets:Array<{id:string;sha256:string;valid:boolean}>){
  const content=methodInput.safeParse({...record.content as object,expectedRevision:0});
