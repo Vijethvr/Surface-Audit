@@ -14,7 +14,7 @@ export const analysisSchema=z.object({
  proposals:z.array(proposal).max(100),
  additionalQuestions:z.array(z.string().min(8).max(500)).max(30)
 }).strict();
-export type Requirement={code:string;text:string};
+export type Requirement={code:string;text:string;expectedEvidence?:string;verificationMethod?:string;phase?:string;standards?:string[]};
 export type Proposal=z.infer<typeof proposal>;
 const stopWords=new Set(["the","and","for","with","that","from","this","were","was","have","been","each","what","into","used","using","then","when","where","will","shall","must","should","record","records","review","reviewed","confirm","verified","measurement","audit","evidence","documented","identified","assessed","process","procedure","check","checked","data","control","system","appropriate","applicable","supported","their","they","these","after","before"]);
 const tokens=(text:string)=>[...new Set((text.toLowerCase().match(/[a-z][a-z0-9-]{2,}/g)||[]).filter(x=>!stopWords.has(x)))];
