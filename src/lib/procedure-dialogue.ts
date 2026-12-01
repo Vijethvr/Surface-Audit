@@ -16,11 +16,13 @@ export type Coverage="already_recorded"|"possible_gap"|"documentation_gap"|"poss
 export function transcript(turns:Pick<Turn,"text">[]){return turns.map(t=>t.text.trim()).join("\n")}
 export function followupFor(req:Requirement,coverage:Coverage){
  const head=req.code+" — "+req.text;
- if(coverage==="possible_gap")return "For "+head+": was this step actually omitted, or did it occur but was not described? What corrective step is planned?";
- if(coverage==="documentation_gap")return "For "+head+": was the work performed but the evidence unavailable? Which record, owner and due date will resolve it?";
- if(coverage==="possible_exception")return "For "+head+": what was the observed nonconformance, acceptance limit and supporting evidence? Should a formal finding/CAPA be raised?";
- if(coverage==="described")return "For "+head+": what exact record, measurement result or reference verifies the described step? Was the result acceptable under the applicable criterion?";
- return "For "+head+": describe what you actually did, the relevant acceptance criterion, and the document or measurement evidence. If not performed, say so.";
+ const source=req.expectedEvidence?" Expected source records: "+req.expectedEvidence+".":"";
+ const method=req.verificationMethod?" Suggested verification: "+req.verificationMethod+".":"";
+ if(coverage==="possible_gap")return "For "+head+": was this step actually omitted, or did it occur but was not described? What corrective step is planned?"+method;
+ if(coverage==="documentation_gap")return "For "+head+": was the work performed but the evidence unavailable? Which record, owner and due date will resolve it?"+source;
+ if(coverage==="possible_exception")return "For "+head+": what was the observed nonconformance, acceptance limit and supporting evidence? Should a formal finding/CAPA be raised?"+method;
+ if(coverage==="described")return "For "+head+": what exact record, measurement result or reference verifies the described step? Was the result acceptable under the applicable criterion?"+method;
+ return "For "+head+": describe what you actually did, the relevant acceptance criterion, and the document or measurement evidence. If not performed, say so."+source+method;
 }
 export function buildDialogueView(turns:Turn[],requirements:Requirement[],saved:Record<string,{answer?:string}>){
  const procedure=transcript(turns);

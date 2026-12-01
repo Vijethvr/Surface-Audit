@@ -1102,6 +1102,103 @@ try {
   }finally{await dbReviews.$disconnect()}
   const sourceHistory=await request("/api/audits/"+encodeURIComponent(guidedId)+"/events");
   assert.ok(sourceHistory.body.events.some(e=>e.action==="EVIDENCE_INTELLIGENCE_REVIEWED"));
+
+  // v4.0 standards-informed Surface Measurement Assurance Protocol:
+  // distinct profile/areal blueprints, 10 phases, frozen source expectations,
+  // contractual applicability decisions, immutable history and readiness.
+  const profileSmap=catalog.body.methodologies.find(m=>m.id==="standard:smap-profile");
+  const arealSmap=catalog.body.methodologies.find(m=>m.id==="standard:smap-areal");
+  assert.ok(profileSmap&&arealSmap,"Both technical variants must be available");
+  assert.equal(profileSmap.revision,"SMAP-2026.1");
+  assert.equal(arealSmap.revision,"SMAP-2026.1");
+  for(const [method,mode] of [[profileSmap,"PROFILE"],[arealSmap,"AREAL"]]){
+   assert.equal(method.blueprint.audits.length,1);
+   const criteria=method.blueprint.audits[0].criteria;
+   assert.ok(criteria.length>=30);
+   assert.equal(new Set(criteria.map(c=>c.code)).size,criteria.length);
+   assert.equal(new Set(criteria.map(c=>c.phase)).size,10);
+   assert.ok(criteria.every(c=>c.applicability===mode&&c.source==="ORIGINAL_SMAP_INTERPRETATION"));
+   assert.ok(criteria.every(c=>c.expectedEvidence&&c.verificationMethod&&c.standards.length));
+   assert.ok(criteria.some(c=>mode==="PROFILE"?c.standards.includes("ISO-21920-3"):c.standards.includes("ISO-25178-700")));
+   assert.equal(method.blueprint.milestones.length,4);
+  }
+  const smapProfileProject=await request("/api/methodologies/apply",{method:"POST",body:JSON.stringify({
+    clientId,methodologyId:"standard:smap-profile",projectName:"Profile assurance "+unique,
+    reference:"SMAP-P-TEST",startDate:"2027-04-05",owner:"CI technical assessor"
+  })});
+  assert.equal(smapProfileProject.response.status,201,JSON.stringify(smapProfileProject.body));
+  const smapArealProject=await request("/api/methodologies/apply",{method:"POST",body:JSON.stringify({
+    clientId,methodologyId:"standard:smap-areal",projectName:"Areal assurance "+unique,
+    reference:"SMAP-A-TEST",startDate:"2027-04-05",owner:"CI technical assessor"
+  })});
+  assert.equal(smapArealProject.response.status,201,JSON.stringify(smapArealProject.body));
+  const smapId=smapProfileProject.body.auditIds[0];
+  const smapRoot="/api/audits/"+encodeURIComponent(smapId)+"/smap";
+  const smapView=await request(smapRoot);
+  assert.equal(smapView.response.status,200,JSON.stringify(smapView.body));
+  assert.equal(smapView.response.headers.get("cache-control"),"private, no-store");
+  assert.equal(smapView.body.protocol.mode,"PROFILE");
+  assert.equal(smapView.body.phases.length,10);
+  assert.ok(smapView.body.phases.every(p=>p.total>=2));
+  assert.equal(smapView.body.status.requirementsTotal,profileSmap.blueprint.audits[0].criteria.length);
+  assert.equal(smapView.body.status.standardsDecided,0);
+  assert.ok(smapView.body.standards.some(x=>x.id==="ISO-21920-3"));
+  assert.ok(!smapView.body.standards.some(x=>x.id==="ISO-25178-700"));
+  const arealView=await request("/api/audits/"+encodeURIComponent(smapArealProject.body.auditIds[0])+"/smap");
+  assert.equal(arealView.response.status,200);
+  assert.equal(arealView.body.protocol.mode,"AREAL");
+  assert.ok(arealView.body.standards.some(x=>x.id==="ISO-25178-700"));
+  assert.ok(!arealView.body.standards.some(x=>x.id==="ISO-21920-3"));
+  const smapGuided=await request("/api/audits/"+encodeURIComponent(smapId)+"/execution");
+  assert.equal(smapGuided.response.status,200);
+  assert.equal(smapGuided.body.audit.template.revision,"SMAP-2026.1");
+  assert.equal(smapGuided.body.items.length,smapView.body.status.requirementsTotal);
+  const smapReport=await request("/api/audits/"+encodeURIComponent(smapId)+"/report");
+  assert.equal(smapReport.response.status,200);
+  const reportPayload=smapReport.body.report??smapReport.body;
+  assert.ok(reportPayload.methodologyAssurance,"SMAP report must contain frozen technical protocol");
+  assert.equal(reportPayload.methodologyAssurance.mode,"PROFILE");
+  assert.equal(reportPayload.methodologyAssurance.phases.length,10);
+  assert.ok(reportPayload.readiness.blockers.some(x=>x.includes("SMAP reference")));
+  const firstStd=smapView.body.standards[0];
+  const decisionBody={expectedRevision:smapView.body.audit.revision,standardId:firstStd.id,
+    designation:firstStd.designation,disposition:"APPLICABLE",
+    governingDocument:"Contractual drawing REF-2027-C, rev A",
+    rationale:"Selected by the technical assessor as a candidate reference for this synthetic profile study."};
+  const editionTamper=await request(smapRoot,{method:"POST",body:JSON.stringify({...decisionBody,designation:"ISO 99999:2100"})});
+  assert.equal(editionTamper.response.status,400);
+  const unknownPublication=await request(smapRoot,{method:"POST",body:JSON.stringify({...decisionBody,standardId:"ISO-UNKNOWN"})});
+  assert.equal(unknownPublication.response.status,400);
+  const recorded=await request(smapRoot,{method:"POST",body:JSON.stringify(decisionBody)});
+  assert.equal(recorded.response.status,201,JSON.stringify(recorded.body));
+  assert.equal(recorded.body.revision,decisionBody.expectedRevision+1);
+  const staleSmap=await request(smapRoot,{method:"POST",body:JSON.stringify(decisionBody)});
+  assert.equal(staleSmap.response.status,409);
+  const smapAfter=await request(smapRoot);
+  assert.equal(smapAfter.body.status.standardsDecided,1);
+  assert.equal(smapAfter.body.standards.find(x=>x.id===firstStd.id).decision.governingDocument,
+    decisionBody.governingDocument);
+  const override=await request(smapRoot,{method:"POST",body:JSON.stringify({
+    ...decisionBody,expectedRevision:recorded.body.revision,
+    disposition:"CONTRACTUAL_OVERRIDE",designation:"Customer-approved alternate edition 2018",
+    rationale:"Contractual customer technical specification mandates an earlier publication edition."
+  })});
+  assert.equal(override.response.status,201,JSON.stringify(override.body));
+  const smapAfterOverride=await request(smapRoot);
+  assert.equal(smapAfterOverride.body.standards.find(x=>x.id===firstStd.id).decision.designation,
+    "Customer-approved alternate edition 2018");
+  assert.equal(smapAfterOverride.body.decisionCount,2);
+  const smapEventHistory=await request("/api/audits/"+encodeURIComponent(smapId)+"/events");
+  assert.equal(smapEventHistory.body.events.filter(x=>x.action==="SMAP_STANDARD_APPLICABILITY_RECORDED").length,2);
+  const immutableStandards=new IntegrityPrismaClient();
+  try{
+   await assert.rejects(immutableStandards.auditStandardDecision.update({where:{id:recorded.body.id},
+    data:{rationale:"Silent change forbidden"}}),/history is append-only|constraint|P2004/i);
+   await assert.rejects(immutableStandards.auditStandardDecision.delete({where:{id:recorded.body.id}}),
+    /history is append-only|constraint|P2004/i);
+  }finally{await immutableStandards.$disconnect()}
+  const nonSmap=await request("/api/audits/"+encodeURIComponent(guidedId)+"/smap");
+  assert.equal(nonSmap.response.status,409);
   const logout=await request("/api/auth/logout",{method:"POST",body:"{}"});
   assert.equal(logout.response.status,200);
   sessionCookie="";
@@ -1115,6 +1212,8 @@ try {
   assert.equal((await request(procedureRoot+"/analyze",{method:"POST",body:"{}"})).response.status,401);
   assert.equal((await request(conversationRoot)).response.status,401);
   assert.equal((await request(sourceRoot)).response.status,401);
+  assert.equal((await request(smapRoot)).response.status,401);
+  assert.equal((await request(smapRoot,{method:"POST",body:"{}"})).response.status,401);
   assert.equal((await request(sourceRoot,{method:"POST",body:"{}"})).response.status,401);
   assert.equal((await request(conversationRoot,{method:"POST",body:"{}"})).response.status,401);
   assert.equal((await request(procedureRoot+"/apply",{method:"POST",body:"{}"})).response.status,401);

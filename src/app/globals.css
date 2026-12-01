@@ -443,3 +443,60 @@
 .evi-modal-panel select,.evi-modal-panel textarea{width:100%;display:block;border:1px solid #cbdee3;border-radius:8px;padding:13px;background:#fafdfe;color:#254657;font:inherit;font-weight:400;margin-top:8px}
 @media(max-width:1050px){.evi-layout{grid-template-columns:1fr}.evi-side{position:static}.evi-metrics{grid-template-columns:repeat(3,minmax(110px,1fr))}}
 @media(max-width:650px){.evi-page{padding:18px 13px}.evi-header,.evi-file-head{flex-direction:column}.evi-metrics{grid-template-columns:repeat(2,minmax(110px,1fr))}.evi-row{padding:14px}.evi-rows,.evi-side{padding:16px}}
+
+/* v4.0 — Standards-informed Surface Measurement Assurance Protocol */
+.smap-page{max-width:1640px;margin:0 auto;padding:32px 32px 80px;color:#163849}
+.smap-header{display:flex;justify-content:space-between;align-items:flex-start;gap:25px;margin-bottom:20px}
+.smap-header h1{font-size:clamp(29px,3.8vw,44px);line-height:1.2;letter-spacing:-.04em;margin:8px 0}
+.smap-header p{font-size:13px;color:#708895}
+.smap-top-links{display:flex;flex-wrap:wrap;gap:13px}.smap-top-links a{color:#087e88;font-size:12px;font-weight:750}
+.smap-metrics{display:grid;grid-template-columns:repeat(4,minmax(140px,1fr));gap:13px;margin:20px 0}
+.smap-metrics>div{background:white;border:1px solid #dfe9ed;border-radius:12px;padding:20px}
+.smap-metrics strong{font-size:31px;display:block}.smap-metrics small{font-size:12px;color:#718994}
+.smap-tabs{display:flex;gap:7px;border-bottom:1px solid #dfe8eb;margin:20px 0}
+.smap-tabs button{background:transparent;border:0;border-bottom:3px solid transparent;padding:12px 19px;font-size:13px;font-weight:750;color:#647d8c}
+.smap-tabs button.active{border-bottom-color:#168f96;color:#087e88}
+.smap-layout{display:grid;grid-template-columns:minmax(230px,.55fr) minmax(0,1.45fr);gap:18px;align-items:start}
+.smap-phase-nav{display:grid;gap:8px;position:sticky;top:15px}
+.smap-phase-nav button{background:#fff;border:1px solid #e1eaee;border-radius:10px;padding:14px;display:grid;grid-template-columns:auto 1fr;gap:5px 12px;align-items:start;text-align:left;color:#294a59}
+.smap-phase-nav button.active{border-color:#65a7aa;background:#eff8f7}
+.smap-phase-nav span{font-size:12px;font-weight:800;color:#087e88}
+.smap-phase-nav b{font-size:12px;line-height:1.5}.smap-phase-nav small{grid-column:2;font-size:11px;color:#6b8895}
+.smap-phase-content,.smap-register{background:#fff;border:1px solid #dfe9ed;border-radius:13px;padding:25px}
+.smap-phase-content h2,.smap-register h2{font-size:24px;letter-spacing:-.02em;margin:7px 0}
+.smap-phase-content>p,.smap-register-head p{font-size:13px;color:#637d89;line-height:1.7}
+.smap-criteria{display:grid;gap:13px;margin-top:24px}
+.smap-criteria article{border:1px solid #e0e9ed;border-radius:11px;padding:20px;background:#fcfdfd}
+.smap-criterion-head{display:flex;justify-content:space-between;gap:20px;align-items:start}
+.smap-criterion-head strong{font-size:14px;line-height:1.6}
+.smap-criterion-head>span{font-size:11px;white-space:nowrap;color:#54818a;background:#edf6f6;border-radius:6px;padding:6px 9px}
+.smap-criterion-details{display:grid;grid-template-columns:1fr 1fr;gap:20px;border-top:1px solid #eaf0f2;margin-top:15px;padding-top:16px}
+.smap-criterion-details b{font-size:10px;letter-spacing:.07em;color:#207c83}
+.smap-criterion-details p{font-size:12px;color:#5e7886;line-height:1.7;margin:8px 0}
+.smap-criterion-footer{display:flex;justify-content:space-between;gap:15px;align-items:center;margin-top:15px;flex-wrap:wrap}
+.smap-criterion-footer>div{display:flex;flex-wrap:wrap;gap:6px}
+.smap-criterion-footer button{font-size:10px;color:#3b7480;background:#f0f7f8;border:1px solid #d6e5e8;border-radius:6px;padding:6px 9px}
+.smap-criterion-footer>a{font-size:12px;font-weight:750;color:#087e88}
+.smap-register-head{display:flex;justify-content:space-between;gap:20px;align-items:start}
+.smap-register-head strong{font-size:12px;color:#926226;background:#fff2df;padding:9px 13px;border-radius:6px;white-space:nowrap}
+.smap-standard-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:20px}
+.smap-standard-grid article{padding:19px;border:1px solid #e0e9ed;border-radius:10px}
+.smap-standard-top{display:flex;justify-content:space-between;gap:15px;align-items:center}
+.smap-standard-top>span:first-child{font-size:11px;font-weight:800;color:#187c85}
+.smap-decided,.smap-pending{font-size:10px;font-weight:750;background:#e6f4eb;color:#287458;padding:5px 8px;border-radius:5px}
+.smap-pending{background:#fff1df;color:#996426}
+.smap-standard-grid h3{margin:12px 0 7px;font-size:18px}
+.smap-standard-grid p,.smap-standard-grid small{font-size:12px;color:#66808d;line-height:1.7}
+.smap-decision{background:#eff8f7;border-radius:7px;padding:11px;margin:13px 0}
+.smap-decision b{font-size:12px}
+.smap-standard-actions{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:16px}
+.smap-standard-actions a{font-size:12px;color:#087e88;font-weight:750}
+.smap-modal-wrap{position:fixed;inset:0;background:rgba(9,31,45,.7);z-index:110;display:grid;place-items:center;padding:17px}
+.smap-modal{background:#fff;width:100%;max-width:670px;max-height:91vh;overflow:auto;padding:25px;border-radius:14px}
+.smap-modal-top{display:flex;justify-content:space-between;align-items:center;gap:18px}
+.smap-modal-top h2{font-size:20px}
+.smap-modal>p{font-size:12px;color:#637d89}
+.smap-modal label{display:block;font-size:12px;font-weight:750;margin:15px 0}
+.smap-modal select,.smap-modal input,.smap-modal textarea{display:block;width:100%;margin-top:7px;background:#fafdfd;border:1px solid #cbdee1;border-radius:7px;padding:11px;font:inherit;color:#234758;font-weight:400}
+@media(max-width:1050px){.smap-layout{grid-template-columns:1fr}.smap-phase-nav{position:static;grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:720px){.smap-page{padding:17px 13px}.smap-header{flex-direction:column}.smap-metrics{grid-template-columns:repeat(2,minmax(110px,1fr))}.smap-standard-grid,.smap-criterion-details,.smap-phase-nav{grid-template-columns:1fr}.smap-register-head,.smap-criterion-head{flex-direction:column}.smap-phase-content,.smap-register{padding:16px}}

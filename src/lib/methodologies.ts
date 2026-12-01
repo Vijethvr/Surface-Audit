@@ -1,6 +1,16 @@
 import {z} from "zod";
+import {smapCriteria,smapPhases,smapVersion,type MeasurementMode} from "@/lib/smap";
 
-const checklist=z.object({code:z.string().trim().regex(/^[A-Z0-9_-]{2,30}$/),text:z.string().trim().min(5).max(500)}).strict();
+const checklist=z.object({
+ code:z.string().trim().regex(/^[A-Z0-9_-]{2,30}$/),
+ text:z.string().trim().min(5).max(500),
+ phase:z.string().max(10).optional(),
+ expectedEvidence:z.string().max(1000).optional(),
+ verificationMethod:z.string().max(1000).optional(),
+ standards:z.array(z.string().max(60)).max(15).optional(),
+ applicability:z.enum(["PROFILE","AREAL"]).optional(),
+ source:z.literal("ORIGINAL_SMAP_INTERPRETATION").optional()
+}).strict();
 export const auditBlueprint=z.object({
  key:z.string().trim().regex(/^[a-z][a-z0-9-]{1,39}$/),
  title:z.string().trim().min(3).max(160),
@@ -73,6 +83,37 @@ export const builtins:Methodology[]=[
    deliverables:[{title:"Calibration readiness audit dossier",description:"Instrument traceability observations and supporting evidence",auditKey:"traceability",offsetDays:23},
     {title:"Traceability remediation register",description:"Open gaps, priority and follow-up milestones",auditKey:null,offsetDays:30}]}}
 ];
+
+/** Built-in original, edition-locked SMAP templates: one frozen audit per mode.
+ * No document edition is automatically the customer's contractual criterion.
+ * The application does not reproduce copyrighted ISO clauses.
+ */
+for(const mode of ["PROFILE","AREAL"] as const){
+ const variant=mode==="PROFILE"?"Profile":"Areal";
+ const slug=mode.toLowerCase();
+ builtins.push({
+  id:"standard:smap-"+slug,title:"Surface Measurement Assurance · "+variant,
+  description:"Ten-phase, standards-informed "+slug+" surface-texture procedure assurance and review",
+  revision:smapVersion,builtin:true,
+  blueprint:{
+   objective:"Evaluate whether a "+slug+" surface-texture measurement process is appropriate, traceable and supported by reproducible technical evidence across ten controlled assurance phases.",
+   scope:"Audit the documented specification, instrument and procedure, calibration, acquisition, processing, uncertainty, conformity decision, corrective actions and independent review. The customer must confirm contractual standard editions, application and exclusions.",
+   exclusions:"No ISO certification, accredited calibration, software-computed surface parameters, automatic conformity approval or reproduction of copyrighted standards. Published standards are contextual references until technical clauses and applicability are verified by the auditor.",
+   milestones:[
+    {title:"Phase 1–2 · Scope, specification and procedure",owner:"Metrology lead",offsetDays:7,note:"Approve mode, governing documents, technical approach and evidence request"},
+    {title:"Phase 3–5 · Instrument, calibration and execution",owner:"Measurement specialist",offsetDays:18,note:"Inspect equipment, traceability, sampling and process controls"},
+    {title:"Phase 6–8 · Processing, uncertainty and decisions",owner:"Technical assessor",offsetDays:28,note:"Reconstruct processing and review decision rule with evidence"},
+    {title:"Phase 9–10 · Findings, independent review and handoff",owner:"Review lead",offsetDays:42,note:"Record unresolved issues and qualified final technical report"}
+   ],
+   audits:[{key:"smap-"+slug,title:"SMAP "+variant+" Surface-Texture Assurance Review",
+    type:"Surface texture "+slug+" assurance",offsetDays:28,criteria:smapCriteria(mode)}],
+   deliverables:[
+    {title:"SMAP "+variant+" technical evidence dossier",description:"Frozen criteria with source links, gap register, independent review and standards edition applicability",auditKey:"smap-"+slug,offsetDays:35},
+    {title:"Technical remediation and method improvement plan",description:"Prioritized assurance actions across "+smapPhases.length+" SMAP phases",auditKey:null,offsetDays:42}
+   ]
+  }
+ });
+}
 export function offsetDate(start:string,days:number|null){
  if(days===null)return null;
  const base=new Date(start+"T00:00:00.000Z");
