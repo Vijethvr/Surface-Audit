@@ -276,3 +276,20 @@ New technical review page `/audits/[id]/sufficiency` presents maturity, blockers
 Extended real PostgreSQL integration test verifies initial absence of source, file upload, positive relevance review, standards decisions, technical attestation, stale note after a procedure change, revocation of report readiness, forged source rejection, DB-enforced immutable review history, and unauthenticated denial.
 
 Safety boundary: local-development synthetic data, human attestation not independent evidence authenticity, surface-parameter calculation or ISO compliance. Next milestones can introduce method-specific instrument verification modules and validated data-processing tests. Confirm full CI on final commit and leave PR for user merge.
+
+
+## v4.2 — Measurement Method Verification Studio (December 1, 2026)
+
+Confirmed PR #37 merged at `010610b71ee20f6114bf5e8bdbec1f0e18c160ab`. New branch `feat/method-verification-studio-v4.2`, for user to merge only after successful CI.
+
+Implementation:
+- `src/lib/method-studio.ts` four original specialist packages, each five criterion checks: PROFILE stylus; AREAL confocal, coherence-scanning interferometry, focus variation. Handles exact package validation, source-bound method SHA-256, current/stale history projection, and a deliberately narrow uncorrelated, linearized uncertainty RSS worksheet with Type A/B input contributions, sensitivity coefficients and documented assumptions.
+- `MethodVerificationReview` in Prisma plus additive migration `20261201175000_method_verification_studio`: immutable method review JSON, source digest, actor, date and audit relation; PostgreSQL append-only trigger.
+- Authenticated `GET/POST /api/audits/[id]/method-studio`: frozen SMAP mode validation, source asset SHA-256/length checks, strict form schema, revision claim, append-only event, conservative worksheet result. Does not change conformity state.
+- `/audits/[id]/method-studio` responsive UI: technology picker, measurement identity, acquisition/processing recipe, source file selection, five technical-check cards, uncertainty budget and calculation, expert conclusion, immutable revision timeline. Navigation from SMAP, Guided Execution, Copilot, sufficiency.
+- Technical sufficiency for P02–P07 now includes the latest method review source fingerprint in criterion evidence digests, so new revisions trigger prior attestation staleness. Report includes method verification summary; positive SMAP P03/P06/P07 decisions require current fully reviewed method package for closure-readiness, independently of v4.1 evidence attestation.
+- `scripts/smoke-db.mjs`: realistic synthetic stylus package, precision calculation, restricted family, malformed and stale attempts, immutable DB history, report integration, authenticated API gate.
+
+Boundary: no ISO clause-level certification, no instrument-specific calibration procedures executed automatically, no traceable real uncertainty validation, no covariance/nonlinear GUM solver. Review against actual scientific references and licensed contractual standards is mandatory. The controlled method package and relative revisions are the basis for future validated instrument-family packages. README updated.
+
+Next priority: stronger technical scientific validation with representative physical reference datasets and independent metrologist review; expand source formats/PDF under secure local-only extraction.
