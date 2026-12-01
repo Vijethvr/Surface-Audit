@@ -1016,6 +1016,92 @@ try {
    expectedRevision:updatedConversation.body.audit.revision,kind:"CLARIFICATION",text:"short",requirementCode:null
   })});
   assert.equal(badConversationInput.response.status,400);
+
+  // v3.8 evidence-aware technical reasoning: checksum-verified TXT source
+  // cross-reference, cautious contradiction flags, human evidence reviews,
+  // source-digest staleness and append-only database protection.
+  const sourceRoot="/api/audits/"+encodeURIComponent(guidedId)+"/evidence-intelligence";
+  const evidenceBefore=await request(sourceRoot);
+  assert.equal(evidenceBefore.response.status,200,JSON.stringify(evidenceBefore.body));
+  assert.equal(evidenceBefore.response.headers.get("cache-control"),"private, no-store");
+  assert.equal(evidenceBefore.body.metrics.requirements,guidedInitial.body.counts.total);
+  assert.equal(evidenceBefore.body.metrics.reviews,0);
+  const claims="For "+firstRequirement+" we inspected calibration certificate CERT-2027-101 and regarded the instrument calibration as currently valid; a second document review is still needed.";
+  const claimsTurn=await request(conversationRoot,{method:"POST",body:JSON.stringify({
+    expectedRevision:evidenceBefore.body.audit.revision,kind:"CLARIFICATION",
+    text:claims,requirementCode:firstRequirement
+  })});
+  assert.equal(claimsTurn.response.status,201,JSON.stringify(claimsTurn.body));
+  async function uploadGuided(bytes,mime,requirementCode,name){
+   const form=new FormData();
+   form.append("requirementCode",requirementCode);
+   form.append("file",new Blob([bytes],{type:mime}),name);
+   const response=await fetch(base+"/api/audits/"+encodeURIComponent(guidedId)+"/assets",{
+    method:"POST",headers:{Cookie:sessionCookie,Origin:base},body:form,signal:AbortSignal.timeout(20000)
+   });
+   return {response,body:await response.json()};
+  }
+  const docText="CERTIFICATE STATUS REPORT\\nCertificate CERT-2027-101 is expired and was marked overdue for calibration.\\nInstrument: profilometer.\\n";
+  const textAsset=await uploadGuided(Buffer.from(docText.replaceAll("\\\\n","\\n"),"utf8"),
+    "text/plain",firstRequirement,"synthetic-certificate-status.txt");
+  assert.equal(textAsset.response.status,201,JSON.stringify(textAsset.body));
+  const syntheticPdf=await uploadGuided(pdfBytes,"application/pdf",secondRequirement,"synthetic-calibration-note.pdf");
+  assert.equal(syntheticPdf.response.status,201,JSON.stringify(syntheticPdf.body));
+  const evidenceScreen=await request(sourceRoot);
+  assert.equal(evidenceScreen.response.status,200,JSON.stringify(evidenceScreen.body));
+  const sourceRow=evidenceScreen.body.rows.find(r=>r.code===firstRequirement);
+  assert.ok(sourceRow,"Expected source requirement");
+  const sourceDoc=sourceRow.documents.find(d=>d.id===textAsset.body.asset.id);
+  assert.ok(sourceDoc);
+  assert.equal(sourceDoc.integrity,true);
+  assert.equal(sourceDoc.readable,true);
+  assert.equal(sourceDoc.status,"POSSIBLE_CONTRADICTION");
+  assert.ok(sourceDoc.matchedIdentifiers.includes("CERT-2027-101"));
+  assert.ok(sourceDoc.excerpt.includes("expired"));
+  assert.ok(sourceRow.alerts.some(a=>a.includes("Potential conflict")));
+  const pdfDoc=evidenceScreen.body.rows.find(r=>r.code===secondRequirement).documents.find(d=>d.id===syntheticPdf.body.asset.id);
+  assert.equal(pdfDoc.status,"MANUAL_DOCUMENT_REVIEW");
+  assert.equal(pdfDoc.readable,false);
+  assert.equal(pdfDoc.excerpt,"");
+  assert.equal(evidenceScreen.body.metrics.potentialContradictions,1);
+  const reviewBody={expectedRevision:evidenceScreen.body.audit.revision,
+    requirementCode:firstRequirement,assetId:sourceDoc.id,assetSha256:sourceDoc.sha256,
+    procedureSha256:evidenceScreen.body.procedureSha256,
+    disposition:"POTENTIAL_DISCREPANCY",
+    rationale:"Certificate explicitly says expired; check calibration validity against instrument use date and resolve discrepancy."};
+  const badReview=await request(sourceRoot,{method:"POST",body:JSON.stringify({...reviewBody,assetSha256:"0".repeat(64)})});
+  assert.equal(badReview.response.status,409);
+  const badRequirementReview=await request(sourceRoot,{method:"POST",body:JSON.stringify({...reviewBody,requirementCode:"NOT-A-REQUIREMENT"})});
+  assert.equal(badRequirementReview.response.status,400);
+  const savedReview=await request(sourceRoot,{method:"POST",body:JSON.stringify(reviewBody)});
+  assert.equal(savedReview.response.status,201,JSON.stringify(savedReview.body));
+  assert.equal(savedReview.body.revision,reviewBody.expectedRevision+1);
+  const staleReview=await request(sourceRoot,{method:"POST",body:JSON.stringify(reviewBody)});
+  assert.equal(staleReview.response.status,409);
+  const reviewedMatrix=await request(sourceRoot);
+  assert.equal(reviewedMatrix.body.metrics.reviews,1);
+  assert.equal(reviewedMatrix.body.rows.find(r=>r.code===firstRequirement).documents[0].lastReview.disposition,"POTENTIAL_DISCREPANCY");
+  assert.equal(reviewedMatrix.body.rows.find(r=>r.code===firstRequirement).documents[0].lastReview.stale,false);
+  const procedureChanged=await request(conversationRoot,{method:"POST",body:JSON.stringify({
+    expectedRevision:reviewedMatrix.body.audit.revision,kind:"CLARIFICATION",requirementCode:firstRequirement,
+    text:"Following up, we will review instrument usage dates against the expired certificate and clarify the discrepancy."
+  })});
+  assert.equal(procedureChanged.response.status,201);
+  const outdatedReview=await request(sourceRoot);
+  assert.equal(outdatedReview.body.rows.find(r=>r.code===firstRequirement).documents[0].lastReview.stale,true);
+  const staleSourceReview=await request(sourceRoot,{method:"POST",body:JSON.stringify({
+   ...reviewBody,expectedRevision:outdatedReview.body.audit.revision
+  })});
+  assert.equal(staleSourceReview.response.status,409);
+  const dbReviews=new IntegrityPrismaClient();
+  try{
+   await assert.rejects(dbReviews.evidenceReview.update({where:{id:savedReview.body.id},
+    data:{rationale:"Silent update prohibited"}}),/history is append-only|constraint|P2004/i);
+   await assert.rejects(dbReviews.evidenceReview.delete({where:{id:savedReview.body.id}}),
+    /history is append-only|constraint|P2004/i);
+  }finally{await dbReviews.$disconnect()}
+  const sourceHistory=await request("/api/audits/"+encodeURIComponent(guidedId)+"/events");
+  assert.ok(sourceHistory.body.events.some(e=>e.action==="EVIDENCE_INTELLIGENCE_REVIEWED"));
   const logout=await request("/api/auth/logout",{method:"POST",body:"{}"});
   assert.equal(logout.response.status,200);
   sessionCookie="";
@@ -1028,6 +1114,8 @@ try {
   assert.equal((await request(guidedRoot)).response.status,401);
   assert.equal((await request(procedureRoot+"/analyze",{method:"POST",body:"{}"})).response.status,401);
   assert.equal((await request(conversationRoot)).response.status,401);
+  assert.equal((await request(sourceRoot)).response.status,401);
+  assert.equal((await request(sourceRoot,{method:"POST",body:"{}"})).response.status,401);
   assert.equal((await request(conversationRoot,{method:"POST",body:"{}"})).response.status,401);
   assert.equal((await request(procedureRoot+"/apply",{method:"POST",body:"{}"})).response.status,401);
   assert.equal((await request(guidedRoot+"/step",{method:"POST",body:"{}"})).response.status,401);

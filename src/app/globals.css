@@ -387,3 +387,59 @@
 .copilot-semantic{border-top:1px solid #dfe9ec;margin-top:24px}.copilot-semantic>div{border-bottom:1px solid #e5edef;padding:12px 0}
 @media(max-width:1000px){.copilot-layout{grid-template-columns:1fr}.copilot-side{grid-row:1}}
 @media(max-width:650px){.copilot-page{padding:18px 13px}.copilot-top{flex-direction:column}.copilot-metrics{grid-template-columns:repeat(2,minmax(115px,1fr))}.copilot-compose-row,.copilot-coverage-top{flex-direction:column;align-items:start}}
+
+/* v3.8 evidence-intelligence technical source review */
+.evi-page{max-width:1610px;margin:0 auto;padding:34px 32px 75px;color:#163849}
+.evi-header{display:flex;justify-content:space-between;align-items:start;gap:25px;margin-bottom:20px}
+.evi-header h1{font-size:clamp(28px,3.8vw,42px);line-height:1.2;letter-spacing:-.04em;margin:8px 0}
+.evi-header p{font-size:13px;color:#728b99}
+.evi-links{display:flex;flex-wrap:wrap;gap:13px;align-items:center}
+.evi-links a,.evi-side a{font-size:12px;color:#087e88;font-weight:750}
+.evi-metrics{display:grid;grid-template-columns:repeat(5,minmax(120px,1fr));gap:12px;margin:20px 0}
+.evi-metrics>div{background:white;border:1px solid #dfe9ed;padding:18px;border-radius:11px}
+.evi-metrics span{display:block;color:#718a99;font-size:12px}
+.evi-metrics strong{font-size:29px;display:block;margin-top:8px}
+.evi-filters{display:flex;border-bottom:1px solid #dfe9ed;gap:8px;margin:20px 0}
+.evi-filters button{background:transparent;border:0;border-bottom:3px solid transparent;padding:12px 17px;color:#617d8b;font-size:12px;font-weight:750}
+.evi-filters button.active{color:#087e88;border-bottom-color:#087e88}
+.evi-layout{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(270px,.68fr);gap:18px;align-items:start}
+.evi-rows,.evi-side{border:1px solid #dfe9ed;background:#fff;border-radius:13px;padding:24px}
+.evi-rows h2,.evi-side h2{font-size:19px;margin:0 0 7px}
+.evi-rows>p,.evi-side p,.evi-side li{font-size:12px;line-height:1.75;color:#67818f}
+.evi-side{position:sticky;top:15px}.evi-side h3{margin-top:24px;font-size:15px}
+.evi-side ol{padding-left:22px}
+.evi-row{border:1px solid #e0e9ed;border-radius:12px;margin:18px 0;padding:19px}
+.evi-row-head{display:flex;justify-content:space-between;align-items:start;gap:15px;border-bottom:1px solid #edf1f3;padding-bottom:15px}
+.evi-row-head h3{font-size:16px;margin:7px 0;line-height:1.5}
+.evi-row-head small{font-size:11px;background:#edf5f5;color:#437882;padding:6px;border-radius:5px}
+.evi-code,.evi-procedure b,.evi-refs b{font-size:10px;font-weight:800;letter-spacing:.08em;color:#087e88}
+.evi-procedure{background:#f4faf9;border-radius:8px;margin:16px 0;padding:14px}
+.evi-procedure blockquote,.evi-file blockquote{margin:8px 0;font-size:12px;color:#3e6170;line-height:1.75;white-space:pre-wrap}
+.evi-procedure small{color:#78929b;font-size:11px}
+.evi-alerts{background:#fffaef;border:1px solid #f1e4c9;border-radius:8px;padding:13px;color:#826138;font-size:12px}
+.evi-alerts ul{padding-left:19px;margin:7px 0}
+.evi-alerts li{line-height:1.6;margin:4px 0}
+.evi-refs{margin:16px 0}.evi-refs p{font-size:12px;color:#5a7a86}
+.evi-file{border:1px solid #e1eaee;border-radius:9px;padding:15px;margin-top:12px}
+.evi-file-head{display:flex;justify-content:space-between;gap:12px;align-items:start}
+.evi-file-head strong{font-size:12px;word-break:break-word}
+.evi-file-head small{display:block;font-size:10px;color:#8499a4;margin-top:4px}
+.evi-signal{background:#e8f4ed;color:#277257;font-size:10px;font-weight:800;padding:6px 8px;border-radius:6px;max-width:200px;text-align:right}
+.evi-signal.caution{background:#fff0df;color:#a2692d}
+.evi-file>p{font-size:11px;color:#64808e;line-height:1.6}
+.evi-hash{font-family:ui-monospace,SFMono-Regular,Consolas,monospace!important;font-size:10px!important;overflow-wrap:anywhere}
+.evi-file blockquote{border-left:3px solid #2e8a91;background:#f4f9fa;padding:10px}
+.evi-existing{padding:10px;background:#eef7f7;border-radius:7px;font-size:11px;line-height:1.65}
+.evi-existing p{margin:5px 0 0;color:#527281}
+.evi-file-actions{display:flex;align-items:center;gap:15px;flex-wrap:wrap;margin-top:12px}
+.evi-file-actions a{font-size:12px;font-weight:750;color:#087e88}
+.evi-empty{font-size:12px;color:#83949d;font-style:italic}
+.evi-modal{position:fixed;inset:0;z-index:100;background:rgba(9,31,45,.69);display:grid;place-items:center;padding:18px}
+.evi-modal-panel{width:100%;max-width:670px;max-height:90vh;overflow:auto;background:white;border-radius:14px;padding:28px;box-shadow:0 12px 70px rgba(0,0,0,.2)}
+.evi-modal-head{display:flex;justify-content:space-between;gap:18px;align-items:center}
+.evi-modal-head h2{font-size:20px;margin:0}
+.evi-modal-panel p{font-size:12px;color:#657e8c}
+.evi-modal-panel label{display:block;font-size:12px;font-weight:750;margin:20px 0}
+.evi-modal-panel select,.evi-modal-panel textarea{width:100%;display:block;border:1px solid #cbdee3;border-radius:8px;padding:13px;background:#fafdfe;color:#254657;font:inherit;font-weight:400;margin-top:8px}
+@media(max-width:1050px){.evi-layout{grid-template-columns:1fr}.evi-side{position:static}.evi-metrics{grid-template-columns:repeat(3,minmax(110px,1fr))}}
+@media(max-width:650px){.evi-page{padding:18px 13px}.evi-header,.evi-file-head{flex-direction:column}.evi-metrics{grid-template-columns:repeat(2,minmax(110px,1fr))}.evi-row{padding:14px}.evi-rows,.evi-side{padding:16px}}
