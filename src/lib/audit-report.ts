@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import {evidenceDigest} from "@/lib/evidence-vault";
 import {smapPhases,smapStandards,type SmapCriterion} from "@/lib/smap";
+import {loadSufficiency} from "@/lib/technical-sufficiency";
 
 export const defaultRequirements=[
   {code:"REQ-01",text:"Drawing and specification requirements identified"},
@@ -32,6 +33,7 @@ export async function buildAuditReport(id:string){
  const content=(audit.record?.content??{}) as Assessment;
  const answers=content.answers??{};
  const smap=Boolean(snapshot?.criteria?.length&&requirements.every(r=>r.source==="ORIGINAL_SMAP_INTERPRETATION"));
+ const sufficiency=smap?(await loadSufficiency(id))?.board:null;
  const standardsUsed=[...new Set(requirements.flatMap(r=>r.standards??[]))];
  const standardDecisions=new Map<string,(typeof audit.standardDecisions)[number]>();
  for(const d of audit.standardDecisions)if(!standardDecisions.has(d.standardId))standardDecisions.set(d.standardId,d);
@@ -46,6 +48,13 @@ export async function buildAuditReport(id:string){
  const blockers:string[]=[];
  if(smap)for(const standard of standardsRegister)if(!standard.decision)
   blockers.push("SMAP reference "+standard.designation+" requires a documented applicability decision.");
+ if(smap&&!sufficiency)blockers.push("SMAP technical sufficiency projection is unavailable.");
+ if(smap&&sufficiency)for(const r of sufficiency.rows){
+  // Only a positive conformity claim requires a fresh sufficiency attestation.
+  // Nonconformity and Not applicable retain their existing audit review rules.
+  if(answers[r.code]?.answer==="Conforms"&&!r.verified)
+   blockers.push(r.code+": conformity assessment has no current technical evidence sufficiency verification.");
+ }
 
  for(const asset of audit.evidenceAssets){
   if(evidenceDigest(Buffer.from(asset.bytes))!==asset.sha256 || asset.sizeBytes!==asset.bytes.length)blockers.push("Evidence file "+asset.id+" failed integrity validation.");
@@ -82,6 +91,15 @@ export async function buildAuditReport(id:string){
    findings:audit.findings.filter(f=>f.requirementCode===r.code).map(f=>({id:f.id,title:f.title,description:f.description,severity:f.severity,status:f.status,
     actions:f.actions.map(a=>({description:a.description,owner:a.owner,dueDate:a.dueDate,status:a.status,closureEvidence:a.closureEvidence,verifiedBy:a.verifiedBy,verifiedAt:a.verifiedAt}))}))
   })),
+  technicalSufficiency:smap&&sufficiency?{
+   ...sufficiency.metrics,
+   evidenceStates:sufficiency.rows.map(r=>({code:r.code,phase:r.phase,state:r.evidenceState,
+    verified:r.verified,sourceDigest:r.sourceDigest,sourceDocumentIds:r.documents.map(d=>d.id),
+    review:r.lastReview?{id:r.lastReview.id,state:r.lastReview.state,
+     actor:r.lastReview.actor,stale:r.lastReview.stale,
+     rationale:r.lastReview.rationale,verificationPerformed:r.lastReview.verificationPerformed}:null})),
+   notice:sufficiency.notice
+  }:null,
   methodologyAssurance:smap?{
    protocol:"Surface Measurement Assurance Protocol",
    edition:snapshot?.revision??"Unspecified",

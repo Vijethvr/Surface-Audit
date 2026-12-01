@@ -55,7 +55,7 @@ export default function EvidenceIntelligence({params}:{params:Promise<{id:string
   <header className="evi-header"><div><Link className="management-return" href={"/audits/"+encodeURIComponent(id)+"/copilot"}>Conversational audit copilot</Link>
    <p className="eyebrow">SURFACE AUDIT · EVIDENCE INTELLIGENCE WORKBENCH</p><h1>What do the available records actually show?</h1>
    <p>{data?.audit.title??"Audit"} · {data?.audit.client??"Client"} · revision {data?.audit.revision??"—"}</p></div>
-   <div className="evi-links"><Link href={"/audits/"+encodeURIComponent(id)+"/execute"}>Guided execution</Link>
+   <div className="evi-links"><Link href={"/audits/"+encodeURIComponent(id)+"/sufficiency"}>Technical sufficiency</Link><Link href={"/audits/"+encodeURIComponent(id)+"/execute"}>Guided execution</Link>
     <Link href={"/?audit="+encodeURIComponent(id)}>Evidence vault</Link>
     <button className="secondary" type="button" disabled={busy} onClick={()=>void load().catch(e=>setError(String(e)))}>Refresh sources</button></div>
   </header>

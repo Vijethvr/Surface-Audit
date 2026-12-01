@@ -1199,6 +1199,144 @@ try {
   }finally{await immutableStandards.$disconnect()}
   const nonSmap=await request("/api/audits/"+encodeURIComponent(guidedId)+"/smap");
   assert.equal(nonSmap.response.status,409);
+
+  // v4.1 distinct evidence maturity, exact source-basis verification,
+  // admissibility of expert-reviewed files, report gate and stale replay.
+  const suffRoot="/api/audits/"+encodeURIComponent(smapId)+"/sufficiency";
+  const initialSuff=await request(suffRoot);
+  assert.equal(initialSuff.response.status,200,JSON.stringify(initialSuff.body));
+  assert.equal(initialSuff.response.headers.get("cache-control"),"private, no-store");
+  assert.equal(initialSuff.body.metrics.total,profileSmap.blueprint.audits[0].criteria.length);
+  assert.equal(initialSuff.body.metrics.verified,0);
+  assert.ok(initialSuff.body.rows.every(r=>r.evidenceState==="UNDESCRIBED"));
+  const firstSuff=initialSuff.body.rows[0];
+  const invalidSuff=await request(suffRoot,{method:"POST",body:JSON.stringify({
+    expectedRevision:initialSuff.body.audit.revision,requirementCode:"NOT-REAL",
+    state:"VERIFIED",assetId:null,sourceDigest:firstSuff.sourceDigest,
+    rationale:"Enough rationale to pass the source review requirements.",
+    verificationPerformed:"Independently checked the source requirements."
+  })});
+  assert.equal(invalidSuff.response.status,400);
+  const unsupportedVerify=await request(suffRoot,{method:"POST",body:JSON.stringify({
+    expectedRevision:initialSuff.body.audit.revision,requirementCode:firstSuff.code,
+    state:"VERIFIED",assetId:null,sourceDigest:firstSuff.sourceDigest,
+    rationale:"Claims do not establish technical conformity without source documents.",
+    verificationPerformed:"No original technical source has been independently inspected."
+  })});
+  assert.equal(unsupportedVerify.response.status,409);
+  const smapProcedureRoot="/api/audits/"+encodeURIComponent(smapId)+"/procedure/dialogue";
+  const smapProcedure="For "+firstSuff.code+" we followed the documented profile surface measurement procedure, confirmed the intended purpose and linked the original technical report to the controlled drawing specification.";
+  const smapProcedureTurn=await request(smapProcedureRoot,{method:"POST",body:JSON.stringify({
+    expectedRevision:initialSuff.body.audit.revision,kind:"CLARIFICATION",
+    requirementCode:firstSuff.code,text:smapProcedure
+  })});
+  assert.equal(smapProcedureTurn.response.status,201,JSON.stringify(smapProcedureTurn.body));
+  const assessedSuff=await request("/api/audits/"+encodeURIComponent(smapId)+"/execution/step",{method:"POST",
+   body:JSON.stringify({expectedRevision:smapProcedureTurn.body.revision,
+    requirementCode:firstSuff.code,answer:"Conforms",
+    comment:"Technical conformance proposal to be checked against original source.",
+    reference:"REPORT-2027-01",finding:null,action:null,evidence:null})});
+  assert.equal(assessedSuff.response.status,200,JSON.stringify(assessedSuff.body));
+  const reportWithoutSuff=await request("/api/audits/"+encodeURIComponent(smapId)+"/report");
+  assert.equal(reportWithoutSuff.response.status,200);
+  assert.ok(reportWithoutSuff.body.report.readiness.blockers.some(x=>x.includes(firstSuff.code+": conformity assessment has no current technical evidence sufficiency")));
+  const formSuff=new FormData();
+  formSuff.append("requirementCode",firstSuff.code);
+  formSuff.append("file",new Blob([Buffer.from(
+   "REPORT-2027-01\\nThe reference purpose and original profile measurement instructions were reviewed against specification REF-2027-C.\\n",
+   "utf8")],{type:"text/plain"}),"synthetic-profile-report.txt");
+  const suffAssetResponse=await fetch(base+"/api/audits/"+encodeURIComponent(smapId)+"/assets",{
+    method:"POST",headers:{Cookie:sessionCookie,Origin:base},body:formSuff,signal:AbortSignal.timeout(20000)
+  });
+  assert.equal(suffAssetResponse.status,201);
+  const smapAsset=(await suffAssetResponse.json()).asset;
+  const beforeSource=await request(suffRoot);
+  assert.equal(beforeSource.body.rows[0].evidenceState,"DOCUMENTED");
+  const sourceIntelRoot="/api/audits/"+encodeURIComponent(smapId)+"/evidence-intelligence";
+  const sourceIntel=await request(sourceIntelRoot);
+  assert.equal(sourceIntel.response.status,200);
+  const sourceIntelDoc=sourceIntel.body.rows.find(r=>r.code===firstSuff.code).documents[0];
+  assert.ok(sourceIntelDoc);
+  const sourceReview=await request(sourceIntelRoot,{method:"POST",body:JSON.stringify({
+    expectedRevision:sourceIntel.body.audit.revision,
+    assetId:smapAsset.id,requirementCode:firstSuff.code,
+    assetSha256:smapAsset.sha256,procedureSha256:sourceIntel.body.procedureSha256,
+    disposition:"LINK_CONFIRMED",
+    rationale:"Original profile measurement report identified and relevance confirmed by the operator."
+  })});
+  assert.equal(sourceReview.response.status,201,JSON.stringify(sourceReview.body));
+  const readySuff=await request(suffRoot);
+  assert.equal(readySuff.body.rows[0].evidenceState,"REVIEW_PENDING");
+  assert.equal(readySuff.body.rows[0].canVerify,false,"Unresolved referenced standards prevent technical verification");
+  let currentRevision=readySuff.body.audit.revision;
+  let standardBoard=await request(smapRoot);
+  for(const referenceId of firstSuff.standards){
+   if(standardBoard.body.standards.find(x=>x.id===referenceId).decision)continue;
+   const candidate=standardBoard.body.standards.find(x=>x.id===referenceId);
+   const documented=await request(smapRoot,{method:"POST",body:JSON.stringify({
+    expectedRevision:standardBoard.body.audit.revision,standardId:referenceId,
+    disposition:"APPLICABLE",designation:candidate.designation,
+    governingDocument:"Contractual drawing REF-2027-C, rev A",
+    rationale:"This published reference is applicable in the synthetic profile technical study."
+   })});
+   assert.equal(documented.response.status,201,JSON.stringify(documented.body));
+   standardBoard=await request(smapRoot);
+  }
+  const eligibleSuff=await request(suffRoot);
+  assert.equal(eligibleSuff.body.rows[0].canVerify,true);
+  const firstEligible=eligibleSuff.body.rows[0];
+  const suffAttestation={
+    expectedRevision:eligibleSuff.body.audit.revision,
+    requirementCode:firstSuff.code,state:"VERIFIED",assetId:smapAsset.id,sourceDigest:firstEligible.sourceDigest,
+    rationale:"The source report was reviewed against the intended purpose and governing contractual document; this confirms evidence sufficiency for this criterion only.",
+    verificationPerformed:"Independently compared report identity, stated measurement purpose, original procedure and drawing reference."
+  };
+  const wrongDigest=await request(suffRoot,{method:"POST",body:JSON.stringify({...suffAttestation,sourceDigest:"0".repeat(64)})});
+  assert.equal(wrongDigest.response.status,409);
+  const wrongAsset=await request(suffRoot,{method:"POST",body:JSON.stringify({...suffAttestation,assetId:"not-the-linked-source"})});
+  assert.equal(wrongAsset.response.status,409);
+  const verifiedSuff=await request(suffRoot,{method:"POST",body:JSON.stringify(suffAttestation)});
+  assert.equal(verifiedSuff.response.status,201,JSON.stringify(verifiedSuff.body));
+  assert.equal(verifiedSuff.body.revision,suffAttestation.expectedRevision+1);
+  const staleSuff=await request(suffRoot,{method:"POST",body:JSON.stringify(suffAttestation)});
+  assert.equal(staleSuff.response.status,409);
+  const verifiedBoard=await request(suffRoot);
+  assert.equal(verifiedBoard.body.metrics.verified,1);
+  assert.equal(verifiedBoard.body.rows[0].evidenceState,"VERIFIED");
+  assert.equal(verifiedBoard.body.rows[0].lastReview.actor,"local-admin");
+  const verifiedReport=await request("/api/audits/"+encodeURIComponent(smapId)+"/report");
+  assert.equal(verifiedReport.response.status,200);
+  assert.equal(verifiedReport.body.report.technicalSufficiency.verified,1);
+  assert.ok(!verifiedReport.body.report.readiness.blockers.some(x=>x.includes(firstSuff.code+": conformity assessment has no current technical evidence sufficiency")));
+  const changedBasis=await request(smapProcedureRoot,{method:"POST",body:JSON.stringify({
+    expectedRevision:verifiedBoard.body.audit.revision,kind:"CLARIFICATION",
+    requirementCode:firstSuff.code,
+    text:"A later instrument validation revealed an additional technical sampling question that the earlier report review did not address."
+  })});
+  assert.equal(changedBasis.response.status,201);
+  const changedSuff=await request(suffRoot);
+  assert.equal(changedSuff.body.rows[0].evidenceState,"STALE_REVIEW");
+  assert.equal(changedSuff.body.rows[0].verified,false);
+  assert.equal(changedSuff.body.rows[0].lastReview.stale,true);
+  const changedReport=await request("/api/audits/"+encodeURIComponent(smapId)+"/report");
+  assert.ok(changedReport.body.report.readiness.blockers.some(x=>x.includes(firstSuff.code+": conformity assessment has no current technical evidence sufficiency")));
+  const staleDigestSuff=await request(suffRoot,{method:"POST",body:JSON.stringify({
+    ...suffAttestation,expectedRevision:changedSuff.body.audit.revision
+  })});
+  assert.equal(staleDigestSuff.response.status,409);
+  const immutableSuff=new IntegrityPrismaClient();
+  try{
+   await assert.rejects(immutableSuff.technicalSufficiencyReview.update({
+    where:{id:verifiedSuff.body.id},data:{rationale:"Silent modification prohibited"}
+   }),/history is append-only|constraint|P2004/i);
+   await assert.rejects(immutableSuff.technicalSufficiencyReview.delete({
+    where:{id:verifiedSuff.body.id}
+   }),/history is append-only|constraint|P2004/i);
+  }finally{await immutableSuff.$disconnect()}
+  const unrelatedSuff=await request("/api/audits/"+encodeURIComponent(guidedId)+"/sufficiency");
+  assert.equal(unrelatedSuff.response.status,409);
+  const suffEvents=await request("/api/audits/"+encodeURIComponent(smapId)+"/events");
+  assert.equal(suffEvents.body.events.filter(x=>x.action==="SMAP_TECHNICAL_SUFFICIENCY_REVIEWED").length,1);
   const logout=await request("/api/auth/logout",{method:"POST",body:"{}"});
   assert.equal(logout.response.status,200);
   sessionCookie="";
@@ -1213,6 +1351,8 @@ try {
   assert.equal((await request(conversationRoot)).response.status,401);
   assert.equal((await request(sourceRoot)).response.status,401);
   assert.equal((await request(smapRoot)).response.status,401);
+  assert.equal((await request(suffRoot)).response.status,401);
+  assert.equal((await request(suffRoot,{method:"POST",body:"{}"})).response.status,401);
   assert.equal((await request(smapRoot,{method:"POST",body:"{}"})).response.status,401);
   assert.equal((await request(sourceRoot,{method:"POST",body:"{}"})).response.status,401);
   assert.equal((await request(conversationRoot,{method:"POST",body:"{}"})).response.status,401);
