@@ -1245,11 +1245,11 @@ try {
   formSuff.append("file",new Blob([Buffer.from(
    "REPORT-2027-01\\nThe reference purpose and original profile measurement instructions were reviewed against specification REF-2027-C.\\n",
    "utf8")],{type:"text/plain"}),"synthetic-profile-report.txt");
-  const assetResponse=await fetch(base+"/api/audits/"+encodeURIComponent(smapId)+"/assets",{
+  const suffAssetResponse=await fetch(base+"/api/audits/"+encodeURIComponent(smapId)+"/assets",{
     method:"POST",headers:{Cookie:sessionCookie,Origin:base},body:formSuff,signal:AbortSignal.timeout(20000)
   });
-  assert.equal(assetResponse.status,201);
-  const smapAsset=(await assetResponse.json()).asset;
+  assert.equal(suffAssetResponse.status,201);
+  const smapAsset=(await suffAssetResponse.json()).asset;
   const beforeSource=await request(suffRoot);
   assert.equal(beforeSource.body.rows[0].evidenceState,"DOCUMENTED");
   const sourceIntelRoot="/api/audits/"+encodeURIComponent(smapId)+"/evidence-intelligence";
