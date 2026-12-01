@@ -49,6 +49,13 @@ export async function buildAuditReport(id:string){
  if(smap)for(const standard of standardsRegister)if(!standard.decision)
   blockers.push("SMAP reference "+standard.designation+" requires a documented applicability decision.");
  if(smap&&!sufficiency)blockers.push("SMAP technical sufficiency projection is unavailable.");
+ // Method-dependent SMAP positive decisions additionally need a completed
+ // source-consistent instrument-family package. This safeguards against a
+ // "Conforms" response based on file relevance alone.
+ if(smap&&sufficiency&&requirements.some(r=>
+  ["P03","P06","P07"].includes(r.phase??"")&&answers[r.code]?.answer==="Conforms")&&
+  !sufficiency.metrics.methodPackageReviewed)
+  blockers.push("SMAP instrument/method verification package needs a current fully-reviewed, source-consistent record.");
  if(smap&&sufficiency)for(const r of sufficiency.rows){
   // Only a positive conformity claim requires a fresh sufficiency attestation.
   // Nonconformity and Not applicable retain their existing audit review rules.
@@ -91,6 +98,13 @@ export async function buildAuditReport(id:string){
    findings:audit.findings.filter(f=>f.requirementCode===r.code).map(f=>({id:f.id,title:f.title,description:f.description,severity:f.severity,status:f.status,
     actions:f.actions.map(a=>({description:a.description,owner:a.owner,dueDate:a.dueDate,status:a.status,closureEvidence:a.closureEvidence,verifiedBy:a.verifiedBy,verifiedAt:a.verifiedAt}))}))
   })),
+  methodVerification:smap&&sufficiency?{
+   recordedPackages:sufficiency.metrics.methodPackages,
+   currentSourceConsistent:sufficiency.metrics.methodPackageCurrent,
+   fullyReviewedWithLimitations:sufficiency.metrics.methodPackageReviewed,
+   status:"Original method-specific technical prompts; does not validate instrument performance or certify conformity",
+   scope:"SMAP phases P02–P07; positive P03/P06/P07 assessments require a current fully-reviewed method package for closure readiness"
+  }:null,
   technicalSufficiency:smap&&sufficiency?{
    ...sufficiency.metrics,
    evidenceStates:sufficiency.rows.map(r=>({code:r.code,phase:r.phase,state:r.evidenceState,
