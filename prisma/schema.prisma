@@ -40,6 +40,7 @@ model Audit {
   reviews AuditReview[]
   dialogue ProcedureDialogue?
   evidenceReviews EvidenceReview[]
+  standardDecisions AuditStandardDecision[]
   createdAt  DateTime     @default(now())
   updatedAt  DateTime     @updatedAt
 
@@ -366,4 +367,20 @@ model EvidenceReview {
  createdAt DateTime @default(now())
  @@index([auditId,requirementCode,createdAt])
  @@index([assetId])
+}
+
+// SMAP applicability decisions: immutable snapshots of the contractual
+// basis selected for each referenced publication in one audit engagement.
+model AuditStandardDecision {
+ id String @id @default(cuid())
+ auditId String
+ audit Audit @relation(fields:[auditId],references:[id],onDelete:Restrict)
+ standardId String
+ designation String
+ disposition String
+ governingDocument String
+ rationale String
+ actor String
+ createdAt DateTime @default(now())
+ @@index([auditId,standardId,createdAt])
 }
