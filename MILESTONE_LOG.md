@@ -95,3 +95,5 @@ The user has a separate **public portfolio website** in `Vijethvr/vijethreddy-we
 ## New chat: recommended first user message
 
 > Continue developing Surface Audit from `Vijethvr/Surface-Audit`. Read `MILESTONE_LOG.md`, `PROJECT_HANDOFF.md`, and the repository itself. **We pivoted away from replicating MountainsMap** toward standards-informed independent metrology workflow assurance. Check whether v4.4 PR on `feat/workflow-assurance-pivot-v4.4` is merged and verify final CI; PR #39 was an unmerged, optional numerical-replay research prototype. Work in large feature milestones, implement on a branch, run both CI gates on the final head, open a PR ready for review, **never merge (I merge)**. Maintain the project log, documentation, human technical-review boundary, and private local-only environment. Next target is v4.5 workflow-grounded technical interview intelligence unless the repository contains newer decisions.
+
+**Operator format reference:** [docs/WORKFLOW_ASSURANCE_GUIDE.md](docs/WORKFLOW_ASSURANCE_GUIDE.md) documents exact source preparation, required fields, a synthetic example and the limits of automated extraction.
