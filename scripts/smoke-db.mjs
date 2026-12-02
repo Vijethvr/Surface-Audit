@@ -1430,6 +1430,130 @@ try {
   assert.ok(methodHistory.body.events.some(e=>e.action==="METHOD_VERIFICATION_REVIEWED"));
   const notSmapMethod=await request("/api/audits/"+encodeURIComponent(guidedId)+"/method-studio");
   assert.equal(notSmapMethod.response.status,409);
+
+  // v4.4 independent analysis-workflow assurance: original report custody,
+  // vendor-neutral transcribed processing history, documented gaps, human
+  // review, source/context staleness and append-only database protection.
+  const workflowRoot="/api/audits/"+encodeURIComponent(smapId)+"/workflow-assurance";
+  const workflowInitial=await request(workflowRoot);
+  assert.equal(workflowInitial.response.status,200,JSON.stringify(workflowInitial.body));
+  assert.equal(workflowInitial.response.headers.get("cache-control"),"private, no-store");
+  assert.equal(workflowInitial.body.mode,"PROFILE");
+  assert.equal(workflowInitial.body.reviews.length,0);
+  assert.equal(workflowInitial.body.workflowAreas.length,10);
+  assert.equal(workflowInitial.body.version,"WAP-2026.1");
+  const reportText="SYNTHETIC EXTERNAL ANALYSIS REPORT — NOT A VENDOR EXPORT\\n"+
+   "Page 1: profile specification and parameter identified.\\n"+
+   "Page 2: three surface locations measured; traverse orientation and length omitted.\\n"+
+   "Page 3: form removal was reported but settings were not included.\\n"+
+   "Page 4: a profile parameter was reported as 0.42 micrometres.\\n";
+  const workflowManifest={
+   schemaVersion:"WAP-2026.1",sourceApplication:"Synthetic MountainsMap report transcription",
+   applicationVersion:"Operator to verify",captureBasis:"REPORT_TRANSCRIPTION",
+   mode:"PROFILE",measurementId:"SYN-WORKFLOW-2027-01",reportIdentifier:"SYN-REPORT-2027-01",
+   steps:[
+    {id:"wf-1",kind:"SPECIFICATION",sequence:1,description:"Profile specification selected",
+     settings:{parameter:"Ra",drawing:"SYN-2027 Rev A"},locator:"Synthetic report p. 1"},
+    {id:"wf-2",kind:"ACQUISITION",sequence:2,description:"Three measurement positions reported",
+     settings:{locations:"3"},locator:"Synthetic report p. 2"},
+    {id:"wf-3",kind:"FORM_REMOVAL",sequence:3,description:"Form removal claimed without settings",
+     settings:{},locator:"Synthetic report p. 3"},
+    {id:"wf-4",kind:"PARAMETERS",sequence:4,description:"Parameter table in original report",
+     settings:{unit:"µm"},locator:"Synthetic report p. 4"}
+   ],reportedResults:[{symbol:"Ra",value:"0.42",unit:"µm",locator:"Synthetic report p. 4"}]
+  };
+  async function uploadWorkflowSource(auditId,name,contents,code){
+   const form=new FormData();
+   form.append("requirementCode",code);
+   form.append("file",new Blob([Buffer.from(contents,"utf8")],{type:"text/plain"}),name);
+   const response=await fetch(base+"/api/audits/"+encodeURIComponent(auditId)+"/assets",{
+    method:"POST",headers:{Cookie:sessionCookie,Origin:base},body:form,signal:AbortSignal.timeout(20000)});
+   const body=await response.json();
+   assert.equal(response.status,201,JSON.stringify(body));return body.asset;
+  }
+  const workflowSourceReport=await uploadWorkflowSource(smapId,
+   "synthetic-external-workflow-report.txt",reportText,firstSuff.code);
+  const workflowManifestAsset=await uploadWorkflowSource(smapId,
+   "synthetic-workflow-manifest.txt",JSON.stringify(workflowManifest),firstSuff.code);
+  const workflowQuery="?manifestAssetId="+encodeURIComponent(workflowManifestAsset.id)+
+   "&reportAssetId="+encodeURIComponent(workflowSourceReport.id);
+  const inspectedWorkflow=await request(workflowRoot+workflowQuery);
+  assert.equal(inspectedWorkflow.response.status,200,JSON.stringify(inspectedWorkflow.body));
+  assert.ok(inspectedWorkflow.body.preview);
+  assert.equal(inspectedWorkflow.body.preview.manifest.measurementId,"SYN-WORKFLOW-2027-01");
+  assert.equal(inspectedWorkflow.body.preview.assessment.metrics.areas,10);
+  assert.equal(inspectedWorkflow.body.preview.assessment.metrics.documentedLeads,3);
+  assert.equal(inspectedWorkflow.body.preview.assessment.metrics.partial,1);
+  assert.equal(inspectedWorkflow.body.preview.assessment.metrics.notDescribed,6);
+  assert.equal(inspectedWorkflow.body.preview.assessment.rows.find(r=>r.kind==="FILTERING").status,"NOT_DESCRIBED");
+  assert.equal(inspectedWorkflow.body.preview.assessment.rows.find(r=>r.kind==="FORM_REMOVAL").status,"PARTIAL_DESCRIPTION");
+  assert.ok(inspectedWorkflow.body.preview.assessment.rows.find(r=>r.kind==="FORM_REMOVAL").prompt.includes("settings"));
+  assert.equal(inspectedWorkflow.body.preview.assessment.metrics.reportedParameters,1);
+  assert.equal(inspectedWorkflow.body.manifestCandidates.find(x=>x.id===workflowManifestAsset.id).suitable,true);
+  const workflowRequest={
+   expectedRevision:inspectedWorkflow.body.audit.revision,
+   manifestAssetId:workflowManifestAsset.id,reportAssetId:workflowSourceReport.id,
+   manifestSha256:inspectedWorkflow.body.preview.manifestSha256,
+   reportSha256:inspectedWorkflow.body.preview.reportSha256,
+   sourceDigest:inspectedWorkflow.body.preview.sourceDigest,
+   disposition:"NEEDS_CLARIFICATION",
+   reviewerRationale:"The original analysis report does not disclose filtering choices, form removal settings, or sampling direction. Follow up before relying on the reported parameter.",
+   investigationNotes:"I checked synthetic report pages 1 through 4 against the transcribed workflow and verified that source locators refer to the displayed report.",
+   concernKinds:["FILTERING","FORM_REMOVAL","SAMPLING"]
+  };
+  const alteredSourceHash=await request(workflowRoot,{method:"POST",body:JSON.stringify({
+    ...workflowRequest,manifestSha256:"f".repeat(64)
+  })});
+  assert.equal(alteredSourceHash.response.status,409);
+  const unsupportedWorkflow=await request("/api/audits/"+encodeURIComponent(guidedId)+"/workflow-assurance");
+  assert.equal(unsupportedWorkflow.response.status,409);
+  const wrongDisposition=await request(workflowRoot,{method:"POST",body:JSON.stringify({
+   ...workflowRequest,disposition:"REVIEWED_WITH_LIMITATIONS"
+  })});
+  assert.equal(wrongDisposition.response.status,400);
+  const recordedWorkflow=await request(workflowRoot,{method:"POST",body:JSON.stringify(workflowRequest)});
+  assert.equal(recordedWorkflow.response.status,201,JSON.stringify(recordedWorkflow.body));
+  assert.equal(recordedWorkflow.body.revision,workflowRequest.expectedRevision+1);
+  const conflictWorkflow=await request(workflowRoot,{method:"POST",body:JSON.stringify(workflowRequest)});
+  assert.equal(conflictWorkflow.response.status,409);
+  const afterWorkflow=await request(workflowRoot+workflowQuery);
+  assert.equal(afterWorkflow.body.reviews.length,1);
+  assert.equal(afterWorkflow.body.reviews[0].stale,false,JSON.stringify(afterWorkflow.body.reviews[0]));
+  assert.deepEqual(afterWorkflow.body.reviews[0].concernKinds,workflowRequest.concernKinds);
+  const workflowSuff=await request(suffRoot);
+  assert.equal(workflowSuff.body.metrics.workflowReviews,1);
+  assert.equal(workflowSuff.body.metrics.workflowReviewCurrent,true);
+  assert.equal(workflowSuff.body.metrics.workflowNeedsClarification,true);
+  assert.equal(workflowSuff.body.metrics.verified,0,"Workflow review cannot certify a SMAP requirement");
+  const workflowReport=await request("/api/audits/"+encodeURIComponent(smapId)+"/report");
+  assert.equal(workflowReport.response.status,200,JSON.stringify(workflowReport.body));
+  assert.equal(workflowReport.body.report.workflowAssurance.recordedReviews,1);
+  assert.equal(workflowReport.body.report.workflowAssurance.unresolvedTechnicalQuestions,true);
+  const changedWorkflowStandard=await request(smapRoot,{method:"POST",body:JSON.stringify({
+    expectedRevision:afterWorkflow.body.audit.revision,standardId:firstStd.id,
+    designation:firstStd.designation,disposition:"APPLICABLE",
+    governingDocument:"SYN customer specification revision B",
+    rationale:"Qualified expert explicitly revised the synthetic governing publication applicability decision."
+  })});
+  assert.equal(changedWorkflowStandard.response.status,201,JSON.stringify(changedWorkflowStandard.body));
+  const staleWorkflow=await request(workflowRoot+workflowQuery);
+  assert.equal(staleWorkflow.body.reviews[0].stale,true);
+  assert.equal(staleWorkflow.body.preview.sourceDigest===workflowRequest.sourceDigest,false);
+  const staleReviewInput=await request(workflowRoot,{method:"POST",body:JSON.stringify({
+    ...workflowRequest,expectedRevision:staleWorkflow.body.audit.revision
+  })});
+  assert.equal(staleReviewInput.response.status,409);
+  const staleWorkflowSuff=await request(suffRoot);
+  assert.equal(staleWorkflowSuff.body.metrics.workflowReviewCurrent,false);
+  const workflowDb=new IntegrityPrismaClient();
+  try{
+   await assert.rejects(workflowDb.workflowAssuranceReview.update({where:{id:recordedWorkflow.body.id},
+    data:{actor:"silent-edit"}}),/history is append-only|constraint|P2004/i);
+   await assert.rejects(workflowDb.workflowAssuranceReview.delete({where:{id:recordedWorkflow.body.id}}),
+    /history is append-only|constraint|P2004/i);
+  }finally{await workflowDb.$disconnect()}
+  const workflowEvents=await request("/api/audits/"+encodeURIComponent(smapId)+"/events");
+  assert.ok(workflowEvents.body.events.some(e=>e.action==="SMAP_WORKFLOW_ASSURANCE_REVIEWED"));
   const logout=await request("/api/auth/logout",{method:"POST",body:"{}"});
   assert.equal(logout.response.status,200);
   sessionCookie="";
@@ -1446,6 +1570,8 @@ try {
   assert.equal((await request(smapRoot)).response.status,401);
   assert.equal((await request(suffRoot)).response.status,401);
   assert.equal((await request(methodRoot)).response.status,401);
+  assert.equal((await request(workflowRoot)).response.status,401);
+  assert.equal((await request(workflowRoot,{method:"POST",body:"{}"})).response.status,401);
   assert.equal((await request(methodRoot,{method:"POST",body:"{}"})).response.status,401);
   assert.equal((await request(suffRoot,{method:"POST",body:"{}"})).response.status,401);
   assert.equal((await request(smapRoot,{method:"POST",body:"{}"})).response.status,401);
