@@ -39,10 +39,11 @@ function view(data:Extract<Loaded,{valid:true}>){
  const questions=buildInterview(manifest,current.sourceDigest);
  const records=data.answers;
  const newest=latestAnswers(records.filter(a=>a.workflowReviewId===current.id));
- const answerMap=new Map(questions.map(q=>{
-  const answer=newest.get(q.id);
-  return [q.id,answer?{disposition:answer.disposition,stale:answer.sourceDigest!==current.sourceDigest}:undefined] as const;
- }).filter((x):x is [string,{disposition:string;stale:boolean}]=>Boolean(x[1])));
+ const answerMap=new Map<string,{disposition:string;stale:boolean}>();
+ for(const q of questions){const answer=newest.get(q.id);
+  if(answer)answerMap.set(q.id,{disposition:answer.disposition,
+   stale:answer.sourceDigest!==current.sourceDigest});
+ }
  const answers=records.map(a=>({id:a.id,questionId:a.questionId,workflowReviewId:a.workflowReviewId,
   sourceDigest:a.sourceDigest,disposition:a.disposition,response:a.response,verificationBasis:a.verificationBasis,
   sourceLocator:a.sourceLocator,actor:a.actor,createdAt:a.createdAt,stale:a.workflowReviewId!==current.id||a.sourceDigest!==current.sourceDigest||
