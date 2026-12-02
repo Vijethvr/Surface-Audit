@@ -208,6 +208,7 @@ export default function WorkflowAssurance({params}:{params:Promise<{id:string}>}
    <h3>Technical requirements</h3><p>SMAP's frozen profile/areal requirements and recorded contractual standards remain the governing audit context.</p>
    <h3>Publication basis</h3><p>Manufacturer reports and exported workflow documents are sources of observations; they are not themselves normative standards or proof of compliance.</p>
    <h3>Controlled evidence</h3><p>All input files remain in the local-development evidence vault with hashes and audit history. Uploaded PDFs are not machine-read by this version.</p>
+   <Link href={"/audits/"+encodeURIComponent(id)+"/technical-interview"}>Contextual Technical Interview →</Link>
    <Link href={"/audits/"+encodeURIComponent(id)+"/smap"}>SMAP standards register →</Link>
   </aside></div><footer className="management-footer">{board.notice}</footer></>}
  </main>;

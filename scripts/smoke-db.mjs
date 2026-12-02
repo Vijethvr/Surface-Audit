@@ -1529,13 +1529,61 @@ try {
   assert.equal(workflowReport.response.status,200,JSON.stringify(workflowReport.body));
   assert.equal(workflowReport.body.report.workflowAssurance.recordedReviews,1);
   assert.equal(workflowReport.body.report.workflowAssurance.unresolvedTechnicalQuestions,true);
+  // v4.5 contextual, source-bound technical interview — question grounding,
+  // immutable human response, revision conflict, staleness and authorization.
+  const interviewRoot="/api/audits/"+encodeURIComponent(smapId)+"/technical-interview";
+  const interviewInitial=await request(interviewRoot);
+  assert.equal(interviewInitial.response.status,200,JSON.stringify(interviewInitial.body));
+  assert.equal(interviewInitial.body.questions.length,10);
+  assert.equal(interviewInitial.body.metrics.unresolved,10);
+  assert.ok(interviewInitial.body.questions.some(q=>q.kind==="FILTERING"&&q.priority==="HIGH"));
+  const filterQuestion=interviewInitial.body.questions.find(q=>q.kind==="FILTERING");
+  assert.equal(filterQuestion.status,"NOT_DESCRIBED");
+  assert.deepEqual(filterQuestion.observed,[]);
+  assert.equal(interviewInitial.body.currentWorkflow.id,recordedWorkflow.body.id);
+  const interviewRequest={expectedRevision:interviewInitial.body.audit.revision,
+   workflowReviewId:recordedWorkflow.body.id,
+   sourceDigest:interviewInitial.body.currentWorkflow.sourceDigest,
+   questionId:filterQuestion.id,disposition:"ANSWERED",
+   response:"The technical operator reviewed a synthetic filter worksheet, without any real measurement verification.",
+   verificationBasis:"Synthetic source review performed solely to exercise the software integration.",
+   sourceLocator:"Synthetic report p. 4"};
+  assert.equal((await request(interviewRoot,{method:"POST",body:JSON.stringify({
+   ...interviewRequest,sourceDigest:"f".repeat(64)
+  })})).response.status,409);
+  assert.equal((await request(interviewRoot,{method:"POST",body:JSON.stringify({
+   ...interviewRequest,questionId:"a".repeat(64)
+  })})).response.status,409);
+  assert.equal((await request(interviewRoot,{method:"POST",body:JSON.stringify({
+   ...interviewRequest,sourceLocator:undefined
+  })})).response.status,400);
+  const savedInterview=await request(interviewRoot,{method:"POST",body:JSON.stringify(interviewRequest)});
+  assert.equal(savedInterview.response.status,201,JSON.stringify(savedInterview.body));
+  const interviewAfter=await request(interviewRoot);
+  assert.equal(interviewAfter.body.metrics.resolved,1);
+  assert.equal(interviewAfter.body.metrics.unresolved,9);
+  assert.equal(interviewAfter.body.answers[0].actor.length>0,true);
+  assert.equal(interviewAfter.body.answers[0].stale,false);
+  assert.equal((await request(interviewRoot,{method:"POST",body:JSON.stringify(interviewRequest)})).response.status,409);
+  const interviewDb=new IntegrityPrismaClient();
+  try{
+   await assert.rejects(interviewDb.technicalInterviewAnswer.update({where:{id:savedInterview.body.id},
+    data:{response:"Modified without consent"}}),/immutable|constraint|P2004/i);
+   await assert.rejects(interviewDb.technicalInterviewAnswer.delete({where:{id:savedInterview.body.id}}),
+    /immutable|constraint|P2004/i);
+  }finally{await interviewDb.$disconnect()}
+  const interviewHistory=await request("/api/audits/"+encodeURIComponent(smapId)+"/events");
+  assert.ok(interviewHistory.body.events.some(e=>e.action==="SMAP_TECHNICAL_INTERVIEW_RESPONSE"));
   const changedWorkflowStandard=await request(smapRoot,{method:"POST",body:JSON.stringify({
-    expectedRevision:afterWorkflow.body.audit.revision,standardId:firstStd.id,
+    expectedRevision:interviewAfter.body.audit.revision,standardId:firstStd.id,
     designation:firstStd.designation,disposition:"APPLICABLE",
     governingDocument:"SYN customer specification revision B",
     rationale:"Qualified expert explicitly revised the synthetic governing publication applicability decision."
   })});
   assert.equal(changedWorkflowStandard.response.status,201,JSON.stringify(changedWorkflowStandard.body));
+  const staleInterview=await request(interviewRoot);
+  assert.ok(staleInterview.body.contextError);
+  assert.equal(staleInterview.body.questions.length,0);
   const staleWorkflow=await request(workflowRoot+workflowQuery);
   assert.equal(staleWorkflow.body.reviews[0].stale,true);
   assert.equal(staleWorkflow.body.preview.sourceDigest===workflowRequest.sourceDigest,false);
@@ -1571,6 +1619,8 @@ try {
   assert.equal((await request(suffRoot)).response.status,401);
   assert.equal((await request(methodRoot)).response.status,401);
   assert.equal((await request(workflowRoot)).response.status,401);
+  assert.equal((await request(interviewRoot)).response.status,401);
+  assert.equal((await request(interviewRoot,{method:"POST",body:"{}"})).response.status,401);
   assert.equal((await request(workflowRoot,{method:"POST",body:"{}"})).response.status,401);
   assert.equal((await request(methodRoot,{method:"POST",body:"{}"})).response.status,401);
   assert.equal((await request(suffRoot,{method:"POST",body:"{}"})).response.status,401);
