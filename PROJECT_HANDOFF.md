@@ -293,3 +293,17 @@ Implementation:
 Boundary: no ISO clause-level certification, no instrument-specific calibration procedures executed automatically, no traceable real uncertainty validation, no covariance/nonlinear GUM solver. Review against actual scientific references and licensed contractual standards is mandatory. The controlled method package and relative revisions are the basis for future validated instrument-family packages. README updated.
 
 Next priority: stronger technical scientific validation with representative physical reference datasets and independent metrologist review; expand source formats/PDF under secure local-only extraction.
+
+
+## v4.3 — Measurement Data Replay (December 2, 2026)
+
+Confirmed PR #38 v4.2 Measurement Method Verification Studio merged at `51d7225df2641278a1cc695615cca3019481b252`. Feature branch `feat/measurement-data-replay-v4.3`.
+
+- `src/lib/measurement-replay.ts`: strict, bounded CSV/TXT `x,z` PROFILE and `x,y,z` AREAL parser (regular, unique, complete grid), deterministic elementary mean-height centering or least-squares line/plane trend removal, descriptive sample MAD/RMS/peak-to-valley, bounded 180-point preview, optional operator-specified same-metric tolerance comparison. Canonical settings/source/result SHA-256 digest; no standard roughness operators or actual conformity claims.
+- Additive Prisma `MeasurementReplay`, migration `20261202100000_measurement_replay`, DB-level append-only UPDATE/DELETE trigger. Stores original asset ID/SHA, optional current method-review ID/SHA, processing/options and immutable result and reviewer.
+- Authenticated `GET/POST /api/audits/[id]/data-replay`: local-only, source SHA validation, frozen SMAP mode restriction, exact revision CAS, source/method provenance, invalid CSV rejection, no-store, history limits, expert reason and audit event with source/replay digest.
+- `/audits/[id]/data-replay`: source TXT upload into existing custody vault, synthetic sample generator, technology-specific source selection, processing/units and reported-sample comparison, small bounded original-height preview and immutable timeline. Linked from Method Studio, SMAP, Guided Execution and Sufficiency.
+- Technical sufficiency `src/lib/technical-sufficiency.ts` P06/P07 source-basis digest includes latest numerical replay; new processing revisions can invalidate earlier reviewer attestation without auto-certifying any step. `src/lib/audit-report.ts` includes summary/count and explicit non-normative limitations. Legacy audits unchanged.
+- `scripts/smoke-db.mjs`: end-to-end uploaded synthetic profile/areal TXT, numerical values, LS coefficients, malformed/irregular/duplicate source rejection, SHA and method linkage, unchanged historical result, unauthorized/stale writes, immutable SQL and SMAP report linkage. Both CI jobs must pass on final head, mark PR ready then user merges.
+
+CRITICAL scientific boundary: no Ra/Rq/Sa/Sq implementation, no ISO 21920/25178 specification operators, no full uncertainty calculator, no calibration automation, no implicit conformance. The method is a bounded **unfiltered height-array descriptive transform** only. Future long stride: validated external reference examples and full filtering/operators with licensed standards review; instrument-native format parsing with an explicit data model.
