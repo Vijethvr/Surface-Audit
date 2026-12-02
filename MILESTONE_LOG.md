@@ -90,11 +90,11 @@ The user has a separate **public portfolio website** in `Vijethvr/vijethreddy-we
 
 - Deterministic `CTI-2026.1` question synthesis over the ten WAP areas with distinct original-source observations, explicit unverified hypotheses, method-specific questions (including filtering nesting indices and sampling), step IDs and report locators. Missing data is a prompt, not a finding.
 - `/audits/[id]/technical-interview` question prioritization, source downloads, interview notes, structured human dispositions and immutable history.
-- Local-only authenticated `GET/POST /api/audits/[id]/technical-interview` derived from the latest **current** WAP review, with strict question-ID and source-digest binding, revision-guarded transactions, and closed-audit restrictions. Answered questions require original-source locators; no conformity approval or finding is created.
+- Local-only authenticated `GET/POST /api/audits/[id]/technical-interview` derived from the latest **current** WAP review, with strict question-ID and source-digest binding, revision-guarded transactions, and closed-audit restrictions. Answered questions require original-source locators; old responses remain visible as stale when context changes. No conformity approval or finding is created.
 - Additive Prisma migration `20261202160000_contextual_interview` adds append-only `TechnicalInterviewAnswer` with SQL UPDATE/DELETE prevention; event history records metadata only.
 - Future v4.6 can consume current interview dispositions to propose, but never silently create, human-approved corrective actions. No external model calls or machine parsing of PDFs.
 
-**Validation status:** pending final-head CI; owner alone merges. All files and examples remain synthetic and local only.
+**Validation:** GitHub Actions run `46884766271` succeeded with both **Dependencies, Prisma and Next.js** and **PostgreSQL persistence smoke test** on implementation commit `bf82837c`; final documentation-only commit must receive a fresh green run. PR [#41](https://github.com/Vijethvr/Surface-Audit/pull/41) targets PR #40's branch. Owner alone merges; all example data is synthetic and local only.
 
 ## Next substantive product milestones (planned, not implemented)
 
