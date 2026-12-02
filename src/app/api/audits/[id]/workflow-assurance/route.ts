@@ -93,12 +93,27 @@ export async function GET(request:Request,ctx:{params:Promise<{id:string}>}){
   }catch{return {...f,manifest:null,suitable:false}}
  });
  const outstanding=reviews[0]??null;
+ const url=new URL(request.url);
+ const manifestId=url.searchParams.get("manifestAssetId");
+ const reportId=url.searchParams.get("reportAssetId");
+ let preview=null;
+ let previewError=null;
+ if(manifestId&&reportId){
+  try{
+   const p=basis(data,manifestId,reportId);
+   preview={manifest:p.manifest,assessment:assessWorkflow(p.manifest),
+    sourceDigest:p.sourceDigest,manifestSha256:p.manifestMeta.sha256,
+    reportSha256:p.reportMeta.sha256,
+    methodReviewId:p.method?.id??null,
+    methodReviewCurrent:p.method?(!p.method.stale&&!p.method.invalid):null};
+  }catch(e){previewError=e instanceof Error?e.message:"Unable to inspect source records"}
+ }
  return NextResponse.json({
   audit:{id:data.audit.id,title:data.audit.title,client:data.audit.client.name,
    status:data.audit.status,revision:data.audit.revision},mode:data.mode,
   manifestCandidates:selections,assets:files,
   methods:data.methods.map(m=>({id:m.id,family:m.family})),reviews,
-  currentReview:outstanding,
+  currentReview:outstanding,preview,previewError,
   workflowAreas:workflowKinds,
   standardsDecisions:governing(data),
   version:workflowVersion,
