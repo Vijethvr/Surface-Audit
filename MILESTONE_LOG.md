@@ -31,7 +31,7 @@ The current v4.4 prototype **does not parse proprietary MountainsMap project for
 | v4.1 | [#37](https://github.com/Vijethvr/Surface-Audit/pull/37) | MERGED | Technical Evidence Sufficiency; source-bound human verification and report-readiness safeguards |
 | v4.2 | [#38](https://github.com/Vijethvr/Surface-Audit/pull/38) | MERGED | Method Studio with four instrument-family review packages and constrained uncertainty worksheet |
 | v4.3 | [#39](https://github.com/Vijethvr/Surface-Audit/pull/39) | **OPEN / NOT MERGED** | Small bounded numerical-data replay research prototype; optional and strategically deprioritized |
-| v4.4 | Pending PR from `feat/workflow-assurance-pivot-v4.4` | **Implementation and CI status must be verified** | Analysis Workflow Assurance — external workflow source review; vendor-neutral evidence map, gap questions and immutable conclusions |
+| v4.4 | [#40](https://github.com/Vijethvr/Surface-Audit/pull/40) | **OPEN / NOT MERGED** — verify latest CI before merge | Analysis Workflow Assurance — external workflow source review; vendor-neutral evidence map, gap questions and immutable conclusions |
 
 **Important:** #39 remains open and is *not part of `main`*. GitHub metadata can expose a `merge_commit_sha` even when `merged=false`: use the explicit merged flag and the current `main` tree, not the populated SHA, to determine whether a feature is merged. v4.4 is branched directly from current `main`, with no dependency on #39. Decide later whether to close #39 as superseded, preserve it as research, or selectively cherry-pick its pure test utilities; **do not merge it as a prerequisite to v4.4**.
 
@@ -54,7 +54,7 @@ The current v4.4 prototype **does not parse proprietary MountainsMap project for
 
 **Review dispositions:** NEEDS_CLARIFICATION, TECHNICAL_EXCEPTION, REVIEWED_WITH_LIMITATIONS, supported by source-bound rationale and explicit open concerns. New assessments append new records. Updated governing standards or linked-method context can stale prior reviews.
 
-**Tests:** Expand the real PostgreSQL integration suite to upload a synthetic external report plus separate workflow manifest, inspect missing settings and omitted filters, create an immutable reviewer record, reject wrong hashes and stale writes, verify standards-change staleness and unauthenticated denial. Validate both CI jobs on *the final PR head*; do not mark the PR merge-ready while red.
+**Tests implemented:** The real PostgreSQL integration suite uploads a synthetic external report plus separate workflow manifest, inspect missing settings and omitted filters, create an immutable reviewer record, reject wrong hashes and stale writes, verify standards-change staleness and unauthenticated denial. Both CI gates passed on the implementation head prior to this documentation update; **check both again on the final PR head** before merging. The assistant must mark the PR ready only after the final-head gates pass, and the user alone merges.
 
 ## SMAP — the underlying metrology audit methodology
 
