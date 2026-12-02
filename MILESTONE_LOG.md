@@ -1,6 +1,6 @@
 # Surface Audit — Milestone & Project Continuity Log
 
-**Last updated:** 2026-12-02  
+**Last updated:** 2026-12-02 (v4.5 feature branch)  
 **Repository:** [Vijethvr/Surface-Audit](https://github.com/Vijethvr/Surface-Audit)  
 **Product:** Private, local-development Next.js / React / Prisma / PostgreSQL prototype for **intelligent surface-metrology audit and measurement assurance**.  
 **Merge policy:** The assistant implements on a feature branch, opens a PR, validates the exact head with GitHub Actions, and **never merges**. The user reviews and merges.
@@ -84,9 +84,21 @@ The user has a separate **public portfolio website** in `Vijethvr/vijethreddy-we
   Local PostgreSQL and .env.local configuration remain prerequisites. Desktop shortcut may also launch the app; do not run two servers on the same port.
 - Use `scripts/smoke-db.mjs`, GitHub Actions CI and existing migration/backup/recovery suite. Never run destructive database tests on client data.
 
+## v4.5 — Contextual Technical Interview Engine (feature branch, pending validation and owner merge)
+
+**Branch:** `feat/contextual-technical-interview-v4.5`, based on open v4.4 PR #40 at `b71c8539`. **Do not merge v4.5 into main before #40;** the v4.5 PR targets that feature branch to preserve dependency ordering.
+
+- Deterministic `CTI-2026.1` question synthesis over the ten WAP areas with distinct original-source observations, explicit unverified hypotheses, method-specific questions (including filtering nesting indices and sampling), step IDs and report locators. Missing data is a prompt, not a finding.
+- `/audits/[id]/technical-interview` question prioritization, source downloads, interview notes, structured human dispositions and immutable history.
+- Local-only authenticated `GET/POST /api/audits/[id]/technical-interview` derived from the latest **current** WAP review, with strict question-ID and source-digest binding, revision-guarded transactions, and closed-audit restrictions. Answered questions require original-source locators; no conformity approval or finding is created.
+- Additive Prisma migration `20261202160000_contextual_interview` adds append-only `TechnicalInterviewAnswer` with SQL UPDATE/DELETE prevention; event history records metadata only.
+- Future v4.6 can consume current interview dispositions to propose, but never silently create, human-approved corrective actions. No external model calls or machine parsing of PDFs.
+
+**Validation status:** pending final-head CI; owner alone merges. All files and examples remain synthetic and local only.
+
 ## Next substantive product milestones (planned, not implemented)
 
-**v4.5 — Contextual Technical Interview Engine:** Reason over the *documented* workflow/SMAP criteria and explicit evidence provenance to ask method-specific questions (why a filter, which nesting index, why a sampling strategy, whether the accepted result is supported); separate observed facts from hypotheses, track unresolved questions and require human conclusions. Avoid unapproved external data transfer.
+**v4.5:** In feature branch, awaiting CI and merge; see above.
 
 **v4.6 — Technical Assurance Review and Improvement Plan:** Connect reviewer-accepted questions to structured findings, corrective actions, closure evidence, reviewer-independent acceptance and a defensible technical handoff. Export a transparent requirement→workflow step→original-source locator→auditor conclusion trail.
 
