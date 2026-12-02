@@ -44,6 +44,7 @@ model Audit {
   sufficiencyReviews TechnicalSufficiencyReview[]
   methodVerificationReviews MethodVerificationReview[]
   workflowAssuranceReviews WorkflowAssuranceReview[]
+  technicalInterviewAnswers TechnicalInterviewAnswer[]
   createdAt  DateTime     @default(now())
   updatedAt  DateTime     @updatedAt
 
@@ -436,4 +437,22 @@ model WorkflowAssuranceReview {
  createdAt DateTime @default(now())
  @@index([auditId,createdAt])
  @@index([manifestAssetId])
+}
+
+// v4.5: immutable, human-authored responses tied to a source-bound interview.
+model TechnicalInterviewAnswer {
+ id String @id @default(cuid())
+ auditId String
+ audit Audit @relation(fields:[auditId],references:[id],onDelete:Restrict)
+ workflowReviewId String
+ questionId String
+ sourceDigest String
+ disposition String
+ response String
+ verificationBasis String
+ sourceLocator String?
+ actor String
+ createdAt DateTime @default(now())
+ @@index([auditId,createdAt])
+ @@index([workflowReviewId,questionId])
 }
