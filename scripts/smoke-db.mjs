@@ -1575,7 +1575,7 @@ try {
   const interviewHistory=await request("/api/audits/"+encodeURIComponent(smapId)+"/events");
   assert.ok(interviewHistory.body.events.some(e=>e.action==="SMAP_TECHNICAL_INTERVIEW_RESPONSE"));
   const changedWorkflowStandard=await request(smapRoot,{method:"POST",body:JSON.stringify({
-    expectedRevision:afterWorkflow.body.audit.revision,standardId:firstStd.id,
+    expectedRevision:interviewAfter.body.audit.revision,standardId:firstStd.id,
     designation:firstStd.designation,disposition:"APPLICABLE",
     governingDocument:"SYN customer specification revision B",
     rationale:"Qualified expert explicitly revised the synthetic governing publication applicability decision."
