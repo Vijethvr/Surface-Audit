@@ -37,15 +37,15 @@ function view(data:Extract<Loaded,{valid:true}>){
   return {history,current,questions:[],answers:[],metrics:null,error:"Manifest integrity check failed"};
  const manifest=parseManifest(file.bytes);
  const questions=buildInterview(manifest,current.sourceDigest);
- const records=data.answers.filter(a=>a.workflowReviewId===current.id);
- const newest=latestAnswers(records);
+ const records=data.answers;
+ const newest=latestAnswers(records.filter(a=>a.workflowReviewId===current.id));
  const answerMap=new Map(questions.map(q=>{
   const answer=newest.get(q.id);
   return [q.id,answer?{disposition:answer.disposition,stale:answer.sourceDigest!==current.sourceDigest}:undefined] as const;
  }).filter((x):x is [string,{disposition:string;stale:boolean}]=>Boolean(x[1])));
  const answers=records.map(a=>({id:a.id,questionId:a.questionId,workflowReviewId:a.workflowReviewId,
   sourceDigest:a.sourceDigest,disposition:a.disposition,response:a.response,verificationBasis:a.verificationBasis,
-  sourceLocator:a.sourceLocator,actor:a.actor,createdAt:a.createdAt,stale:a.sourceDigest!==current.sourceDigest||
+  sourceLocator:a.sourceLocator,actor:a.actor,createdAt:a.createdAt,stale:a.workflowReviewId!==current.id||a.sourceDigest!==current.sourceDigest||
   !questions.some(q=>q.id===a.questionId)}));
  return {history,current,questions,answers,metrics:interviewSummary(questions,answerMap),error:null};
 }
