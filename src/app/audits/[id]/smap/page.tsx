@@ -38,7 +38,7 @@ export default function SmapAssurance({params}:{params:Promise<{id:string}>}){
  <header className="smap-header"><div><Link className="management-return" href={"/audits/"+encodeURIComponent(id)+"/execute"}>Guided audit execution</Link>
   <p className="eyebrow">SURFACE AUDIT · CONTROLLED METHOD · SMAP</p><h1>Surface Measurement Assurance Protocol</h1>
   <p>{board?.audit.title??"Technical protocol"} · {board?.protocol.mode??"Mode"} · {board?.protocol.release??"—"}</p></div>
-  <div className="smap-top-links"><Link href={"/audits/"+encodeURIComponent(id)+"/sufficiency"}>Technical evidence sufficiency</Link><Link href={"/audits/"+encodeURIComponent(id)+"/copilot"}>Procedure copilot</Link>
+  <div className="smap-top-links"><Link href={"/audits/"+encodeURIComponent(id)+"/method-studio"}>Measurement Method Studio</Link><Link href={"/audits/"+encodeURIComponent(id)+"/sufficiency"}>Technical evidence sufficiency</Link><Link href={"/audits/"+encodeURIComponent(id)+"/copilot"}>Procedure copilot</Link>
    <Link href={"/audits/"+encodeURIComponent(id)+"/evidence-intelligence"}>Evidence intelligence</Link><Link href={"/reports/"+encodeURIComponent(id)}>Audit report</Link></div></header>
  <div className="storage-banner">Standards-informed original SMAP interpretation, not a clause-by-clause reproduction of copyrighted standards or certification of conformity. Review actual licensed standards and contractual drawing editions before technical conclusions. Development data only.</div>
  {error&&<p role="alert" className="storage-error">{error}</p>}

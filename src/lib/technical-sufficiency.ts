@@ -5,6 +5,7 @@ import {digestProcedure} from "@/lib/procedure-intelligence";
 import {transcript} from "@/lib/procedure-dialogue";
 import {evidenceDigest} from "@/lib/evidence-vault";
 import type {SmapCriterion} from "@/lib/smap";
+import {summarizeMethodReview,type MethodRecord} from "@/lib/method-studio";
 
 export const sufficiencyInput=z.object({
  expectedRevision:z.number().int().nonnegative(),
@@ -28,9 +29,14 @@ export type SufficientAudit={
 const hash=(value:unknown)=>createHash("sha256").update(JSON.stringify(value)).digest("hex");
 export function projectSufficiency(input:{
  audit:SufficientAudit;criteria:SmapCriterion[];assets:EvidenceFile[];references:EvidenceReference[];
- evidenceReviews:FileReview[];standardDecisions:Decision[];reviews:RecordReview[]
+ evidenceReviews:FileReview[];standardDecisions:Decision[];reviews:RecordReview[];
+ methodReviews?:MethodRecord[]
 }){
  const {audit,criteria,assets,references,evidenceReviews,standardDecisions,reviews}=input;
+ const sourceFiles=assets.map(a=>({id:a.id,sha256:a.sha256,valid:a.bytes.length===a.sizeBytes&&evidenceDigest(a.bytes)===a.sha256}));
+ const methodPackages=(input.methodReviews??[]).map(r=>summarizeMethodReview(r,sourceFiles));
+ const latestMethod=methodPackages[0]??null;
+ const methodReviewRelevant=(phase:string)=>["P02","P03","P04","P05","P06","P07"].includes(phase);
  const turns=audit.dialogue?.turns??[];
  const procedureSha256=digestProcedure(transcript(turns));
  const answers=((audit.record?.content??{}) as {answers?:Record<string,{answer?:string;comment?:string;reference?:string}>}).answers??{};
@@ -63,7 +69,9 @@ export function projectSufficiency(input:{
    standards:standards.map(s=>({id:s.id,decision:s.decision?{
     id:s.decision.id,designation:s.decision.designation,disposition:s.decision.disposition,
     governingDocument:s.decision.governingDocument}:null})),
-   assessment:answer
+   assessment:answer,
+   methodReview:methodReviewRelevant(req.phase)&&latestMethod?{id:latestMethod.id,sourceDigest:latestMethod.sourceDigest,
+    stale:latestMethod.stale,invalid:latestMethod.invalid,conclusion:latestMethod.content?.conclusion}:null
   });
   const last=reviews.filter(r=>r.requirementCode===req.code)
    .sort((a,b)=>b.createdAt.getTime()-a.createdAt.getTime()||b.id.localeCompare(a.id))[0]??null;
@@ -73,6 +81,7 @@ export function projectSufficiency(input:{
   const identified=described||Boolean(answer.comment?.trim()||answer.reference?.trim());
   const undecided=standards.filter(s=>!s.decision).map(s=>s.id);
   const blockers:string[]=[];
+  if(methodReviewRelevant(req.phase)&&latestMethod?.stale)blockers.push("Latest measurement method package has stale or incomplete source linkage");
   if(!identified)blockers.push("No requirement-specific procedure note or assessment observation identified");
   if(!docs.length&&!linkedRefs.length)blockers.push("No linked evidence or document reference");
   if(undecided.length)blockers.push("Governing standards still undecided: "+undecided.join(", "));
@@ -104,6 +113,8 @@ export function projectSufficiency(input:{
    verificationMethod:req.verificationMethod,standards:req.standards,
    assessment:answer.answer??"Not assessed",evidenceState,verified,canVerify,
    sourceDigest,procedureSha256,documents:docs,references:linkedRefs,
+   methodReview:methodReviewRelevant(req.phase)&&latestMethod?{id:latestMethod.id,family:latestMethod.family,
+    current:!latestMethod.stale&&!latestMethod.invalid,conclusion:latestMethod.content?.conclusion??"INVALID"}:null,
    sourceTurnCount:turns.filter(t=>t.requirementCode===req.code).length,
    undecidedStandards:undecided,blockers,suggestedQuestion,
    lastReview:last?{id:last.id,state:last.state,assetId:last.assetId,rationale:last.rationale,
@@ -113,7 +124,9 @@ export function projectSufficiency(input:{
   total:rows.length,verified:rows.filter(r=>r.verified).length,
   needingReview:rows.filter(r=>r.evidenceState==="REVIEW_PENDING"||r.evidenceState==="DOCUMENTED"||r.evidenceState==="STALE_REVIEW").length,
   technicalExceptions:rows.filter(r=>r.evidenceState==="TECHNICAL_EXCEPTION"||r.evidenceState==="INTEGRITY_ALERT").length,
-  withoutEvidence:rows.filter(r=>!r.documents.length&&!r.references.length).length
+  withoutEvidence:rows.filter(r=>!r.documents.length&&!r.references.length).length,
+  methodPackages:methodPackages.length,methodPackageCurrent:Boolean(latestMethod&&!latestMethod.stale&&!latestMethod.invalid),
+  methodPackageReviewed:Boolean(latestMethod&&!latestMethod.stale&&!latestMethod.invalid&&latestMethod.content?.conclusion==="REVIEWED_WITH_LIMITATIONS")
  },notice:"Sufficiency states describe the documented review trail, not independent accreditation, validated measurement results or ISO conformity. VERIFIED means an authenticated operator explicitly attested to a technical check of a linked file against a criterion."};
 }
 export async function loadSufficiency(id:string){
@@ -125,18 +138,20 @@ export async function loadSufficiency(id:string){
  if(!template?.methodologyId?.startsWith("standard:smap-")||!Array.isArray(template.criteria)||
    !template.criteria.length||!template.criteria.every(c=>c.source==="ORIGINAL_SMAP_INTERPRETATION"))
   return {audit,board:null};
- const [assets,references,evidenceReviews,standardDecisions,reviews]=await Promise.all([
+ const [assets,references,evidenceReviews,standardDecisions,reviews,methodReviews]=await Promise.all([
   prisma.evidenceAsset.findMany({where:{auditId:id},select:{id:true,requirementCode:true,filename:true,mimeType:true,
    sha256:true,sizeBytes:true,bytes:true},orderBy:{createdAt:"asc"},take:40}),
   prisma.evidenceReference.findMany({where:{auditId:id},select:{id:true,requirementCode:true,reference:true,description:true},
    orderBy:{createdAt:"asc"},take:500}),
   prisma.evidenceReview.findMany({where:{auditId:id},orderBy:[{createdAt:"desc"},{id:"desc"}],take:1000}),
   prisma.auditStandardDecision.findMany({where:{auditId:id},orderBy:[{createdAt:"desc"},{id:"desc"}],take:500}),
-  prisma.technicalSufficiencyReview.findMany({where:{auditId:id},orderBy:[{createdAt:"desc"},{id:"desc"}],take:1000})
+  prisma.technicalSufficiencyReview.findMany({where:{auditId:id},orderBy:[{createdAt:"desc"},{id:"desc"}],take:1000}),
+  prisma.methodVerificationReview.findMany({where:{auditId:id},orderBy:[{createdAt:"desc"},{id:"desc"}],take:100})
  ]);
  return {audit,board:projectSufficiency({audit,criteria:template.criteria,
   assets:assets.map(a=>({...a,bytes:Buffer.from(a.bytes)})),references,evidenceReviews,
-  standardDecisions,reviews}),limits:{assets:assets.length,references:references.length,
+  standardDecisions,reviews,methodReviews}),limits:{assets:assets.length,references:references.length,
    evidenceReviews:evidenceReviews.length,standards:standardDecisions.length,
-   reviews:reviews.length,hasTruncatedHistory:evidenceReviews.length===1000||standardDecisions.length===500||reviews.length===1000}};
+   reviews:reviews.length,methodReviews:methodReviews.length,
+   hasTruncatedHistory:assets.length===40||references.length===500||methodReviews.length===100||evidenceReviews.length===1000||standardDecisions.length===500||reviews.length===1000}};
 }

@@ -42,6 +42,7 @@ model Audit {
   evidenceReviews EvidenceReview[]
   standardDecisions AuditStandardDecision[]
   sufficiencyReviews TechnicalSufficiencyReview[]
+  methodVerificationReviews MethodVerificationReview[]
   createdAt  DateTime     @default(now())
   updatedAt  DateTime     @updatedAt
 
@@ -401,4 +402,18 @@ model TechnicalSufficiencyReview {
  actor String
  createdAt DateTime @default(now())
  @@index([auditId,requirementCode,createdAt])
+}
+
+// Operator-authored instrument method package and uncertainty worksheet.
+// Each row is an immutable historical version, not an automatic certification.
+model MethodVerificationReview {
+ id String @id @default(cuid())
+ auditId String
+ audit Audit @relation(fields:[auditId],references:[id],onDelete:Restrict)
+ family String
+ sourceDigest String
+ content Json
+ actor String
+ createdAt DateTime @default(now())
+ @@index([auditId,createdAt])
 }
