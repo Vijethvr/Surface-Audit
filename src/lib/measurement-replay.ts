@@ -23,6 +23,7 @@ export type ReplayResult={version:string;mode:"PROFILE"|"AREAL";processing:"MEAN
  count:number;grid:{x:number;y:number;spacingX:number|null;spacingY:number|null};
  coefficients:{intercept:number;slopeX:number;slopeY:number};
  meanAbsolute:number;rms:number;peakToValley:number;removedMean:number;
+ preview:Array<{x:number;y:number;h:number}>;
  reported:{meanAbsolute:number|null;rms:number|null;tolerance:number;absoluteDeltaMean:number|null;
   absoluteDeltaRms:number|null;withinTolerance:boolean|null};caveat:string};
 const MAX_POINTS=5000;
@@ -123,6 +124,9 @@ export function computeReplay(dataset:ParsedDataset,params:Pick<ReplayInput,"pro
   grid:{x:dataset.xCount,y:dataset.yCount,spacingX:dataset.spacingX,spacingY:dataset.spacingY},
   coefficients:{intercept:cz-residualMean-slopeX*cx-slopeY*cy,slopeX,slopeY},
   meanAbsolute:ma,rms,peakToValley:pv,removedMean:cz,
+  preview:p.filter((_,i)=>i%Math.max(1,Math.ceil(n/180))===0).slice(0,180).map(q=>{
+   const i=p.indexOf(q);return {x:q.x,y:q.y,h:centered[i]};
+  }),
   reported:{meanAbsolute:params.reportedMeanAbsolute,rms:params.reportedRms,tolerance:params.absoluteTolerance,
    absoluteDeltaMean:deltaMa,absoluteDeltaRms:deltaRms,
    withinTolerance:both.length?both.every(v=>v<=params.absoluteTolerance):null},
