@@ -128,7 +128,15 @@ export function computeReplay(dataset:ParsedDataset,params:Pick<ReplayInput,"pro
    withinTolerance:both.length?both.every(v=>v<=params.absoluteTolerance):null},
   caveat:"Demonstration descriptive amplitude metrics from an unfiltered height sample; NOT standardized Ra/Rq/Sa/Sq. Does not implement ISO profile/areal specification operators, instrument corrections, missing-point interpolation, uncertainty or a conformity decision."};
 }
+function canonical(value:unknown):unknown{
+ if(Array.isArray(value))return value.map(canonical);
+ if(value!==null&&typeof value==="object"){
+  const obj=value as Record<string,unknown>;
+  return Object.fromEntries(Object.keys(obj).sort().map(key=>[key,canonical(obj[key])]));
+ }
+ return value;
+}
 export function replayDigest(input:{sourceId:string;sourceSha256:string;input:Omit<ReplayInput,"expectedRevision">;
  methodSourceDigest:string|null;result:ReplayResult}){
- return createHash("sha256").update(JSON.stringify(input)).digest("hex");
+ return createHash("sha256").update(JSON.stringify(canonical(input))).digest("hex");
 }
