@@ -1,3 +1,17 @@
+> **Continuity update (2026-12-02): Start with [MILESTONE_LOG.md](MILESTONE_LOG.md) for verified PR status and the strategic v4.4 pivot away from recreating MountainsMap. This handoff contains the detailed historical architecture.**
+
+## v4.4 — Analysis Workflow Assurance, strategic pivot (2026-12-02)
+
+**Approved direction:** Surface Audit is the independent, standards-informed **measurement and analysis workflow assurance layer**. MountainsMap and other instrument software perform their surface-topography analysis. Do not copy their feature roadmap as a numerical calculation application. We instead review analysis steps, source evidence, settings, omissions, contractual references, technical suitability and operator-signed assurance conclusions.
+
+**Exact main/PR state at branch creation:** v4.2 PR #38 was merged; v4.3 numerical replay PR #39 is **OPEN, merged=false**, and **not in main**. v4.4 was branched from main with no dependency on PR #39. Treat v4.3 as optional research rather than a prerequisite to technical assurance. Verify again from GitHub before any subsequent merge.
+
+**New feature branch:** `feat/workflow-assurance-pivot-v4.4`, adding `src/lib/workflow-assurance.ts` (WAP-2026.1 original vendor-neutral manifest schema and 10-area documented-gap reviewer), `src/lib/workflow-assurance-state.ts` (standards/method/source fingerprint status), `src/app/api/audits/[id]/workflow-assurance/route.ts` (authenticated, revision-bound source review), `src/app/audits/[id]/workflow-assurance/page.tsx` (dedicated analysis workflow review), `WorkflowAssuranceReview` and migration `20261202130000_workflow_assurance` (DB-enforced immutable review), and integration to SMAP/evidence sufficiency/formal reports. Controlled evidence originates from the existing PDF/TXT evidence vault; a separate workflow manifest TXT describes operator-transcribed or separately supplied structured processing steps and exact locators. The manifest is not a vendor-native file parser. Review dispositions document gaps rather than assume nonconformity.
+
+**Milestone acceptance:** Must complete both Next.js/TypeScript build and real PostgreSQL integration, including audit/source integrity, explicit missing settings and omissions, correct report/manifest pairing, operator review, optimistic concurrency, invalid hashes, standards-change staleness and append-only database protection. Only then mark PR ready; never merge. Prior results, known constraints, user workflow and upcoming v4.5-4.7 roadmap are indexed in `MILESTONE_LOG.md`.
+
+**Avoid unsupported claims:** We do not automatically parse proprietary MountainsMap file formats or PDF technical content; no unlicensed ISO reproduction; no AI review accepted as verification; no parameter calculation or conformity verdict in v4.4. Public portfolio teaser remains separate from local application.
+
 # SURFACE Audit — Project Handoff for a New Chat
 
 **Status date:** 25 November 2026 (Europe/Stockholm) — v2.0 development branch snapshot.  
