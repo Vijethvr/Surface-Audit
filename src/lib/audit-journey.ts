@@ -1,0 +1,13 @@
+import {smapPhases} from "@/lib/smap";
+export const journey=smapPhases.map((p,i)=>({...p,number:i+1,...[
+ {prompt:"What surface characteristic is being measured, for what purpose and against which drawing?",deliverable:"A defined measurand and documented governing specification.",tools:[["smap?tab=standards","Standards applicability"]]},
+ {prompt:"Describe the actual procedure, including settings and deviations from the planned method.",deliverable:"A traceable procedure and justified measurement strategy.",tools:[["copilot","Talk through procedure"],["procedure","Map procedure narrative"]]},
+ {prompt:"Why is this sensing principle suitable for the surface geometry, material and feature scale?",deliverable:"A documented instrument suitability assessment.",tools:[["method-studio","Instrument method review"]]},
+ {prompt:"Which calibration and reference artefact records cover the measurement date?",deliverable:"A traceable calibration and intermediate-check record.",tools:[["method-studio","Calibration and method evidence"]]},
+ {prompt:"How were measurement locations, preparation, repetitions and conditions selected?",deliverable:"A justified sampling and execution record.",tools:[["copilot","Discuss sampling strategy"]]},
+ {prompt:"Which processing operations, filtering settings and parameter definitions were used, and why?",deliverable:"A source-linked analysis workflow and documented technical rationale.",tools:[["workflow-assurance","Review external workflow"],["technical-interview","Investigate technical questions"],["data-replay","Optional numerical replay"]]},
+ {prompt:"Which uncertainty contributors and validation studies support the intended measurand?",deliverable:"A justified uncertainty model and validation evidence.",tools:[["method-studio","Uncertainty worksheet"],["technical-interview","Investigate uncertainty"]]},
+ {prompt:"How were measured values, specification limits and uncertainty used in the decision?",deliverable:"An explicit, justified decision rule with limitations.",tools:[["technical-interview","Investigate decision rule"],["smap?tab=standards","Governing standards"]]},
+ {prompt:"Which confirmed technical gaps require action, who owns them and what proves effective closure?",deliverable:"Evidence-linked findings, actions and independent closure review.",tools:[["technical-improvement","Technical improvement plan"]]},
+ {prompt:"Can another competent reviewer reconstruct the technical conclusion from the original evidence?",deliverable:"A qualified assurance report with independent approval and limitations.",tools:[["technical-improvement","Closure review"]]}
+][i]}));
