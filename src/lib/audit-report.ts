@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import {evidenceDigest} from "@/lib/evidence-vault";
 import {smapPhases,smapStandards,type SmapCriterion} from "@/lib/smap";
 import {loadSufficiency} from "@/lib/technical-sufficiency";
+import {loadImprovement} from "@/lib/technical-improvement";
 
 export const defaultRequirements=[
   {code:"REQ-01",text:"Drawing and specification requirements identified"},
@@ -45,7 +46,9 @@ export async function buildAuditReport(id:string){
    rationale:standardDecisions.get(st.id)!.rationale,
    actor:standardDecisions.get(st.id)!.actor,createdAt:standardDecisions.get(st.id)!.createdAt}:null
  })):[];
+ const improvement=smap?await loadImprovement(id):null;
  const blockers:string[]=[];
+ if(improvement?.valid){if(improvement.truncated)blockers.push("Technical improvement source history is incomplete.");for(const p of improvement.rows)if(!p.accepted)blockers.push("Technical improvement "+p.id+" requires current independent closure acceptance ("+p.state+").");}
  if(smap)for(const standard of standardsRegister)if(!standard.decision)
   blockers.push("SMAP reference "+standard.designation+" requires a documented applicability decision.");
  if(smap&&!sufficiency)blockers.push("SMAP technical sufficiency projection is unavailable.");
@@ -106,6 +109,7 @@ export async function buildAuditReport(id:string){
    findings:audit.findings.filter(f=>f.requirementCode===r.code).map(f=>({id:f.id,title:f.title,description:f.description,severity:f.severity,status:f.status,
     actions:f.actions.map(a=>({description:a.description,owner:a.owner,dueDate:a.dueDate,status:a.status,closureEvidence:a.closureEvidence,verifiedBy:a.verifiedBy,verifiedAt:a.verifiedAt}))}))
   })),
+  technicalImprovement:improvement?.valid?{...improvement.metrics,historyTruncated:improvement.truncated,plans:improvement.rows.map(p=>({id:p.id,requirementCode:p.requirementCode,questionId:p.questionId,answerId:p.answerId,workflowReviewId:p.workflowReviewId,sourceDigest:p.sourceDigest,sourceTrail:p.sourceTrail,findingId:p.findingId,actionId:p.actionId,rationale:p.rationale,actor:p.actor,state:p.state,accepted:p.accepted,review:p.latestReview,reviewHistory:p.reviewHistory})),notice:"Human-confirmed improvements and independent closure review; not a conformity certificate."}:null,
   numericalReplay:smap&&sufficiency?{
    recordedReplays:sufficiency.metrics.numericalReplays,
    latestSourceConsistent:sufficiency.metrics.numericalReplayCurrent,

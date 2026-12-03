@@ -1,6 +1,6 @@
 # Surface Audit — Milestone & Project Continuity Log
 
-**Last updated:** 2026-12-03 (v4.3–v4.5 branch reconciliation)  
+**Last updated:** 2026-12-03 (combined v4.6 / v5.0 implementation)
 **Repository:** [Vijethvr/Surface-Audit](https://github.com/Vijethvr/Surface-Audit)  
 **Product:** Private, local-development Next.js / React / Prisma / PostgreSQL prototype for **intelligent surface-metrology audit and measurement assurance**.  
 **Merge policy:** The assistant implements on a feature branch, opens a PR, validates the exact head with GitHub Actions, and **never merges**. The user reviews and merges.
@@ -113,4 +113,16 @@ The user has a separate **public portfolio website** in `Vijethvr/vijethreddy-we
 
 ## 2026-12-03 — Reconciliation of PR #40 with main
 
-Preserve v4.3 numerical replay alongside v4.4 workflow assurance and v4.5 interview. Combined sufficiency fingerprints retain main's numerical-replay fields and add external-workflow context only for relevant phases when a review exists, so existing main attestations without such review are not invalidated solely by this reconciliation. Both review and replay metrics are retained; neither constitutes a conformity verdict. Existing branch-only attestations may need re-review after the combined provenance format changes. Combined CI pending on the reconciliation commit; user alone merges #40 into main.
+Preserve v4.3 numerical replay alongside v4.4 workflow assurance and v4.5 interview. Combined sufficiency fingerprints retain main's numerical-replay fields and add external-workflow context only for relevant phases when a review exists, so existing main attestations without such review are not invalidated solely by this reconciliation. Both review and replay metrics are retained; neither constitutes a conformity verdict. Existing branch-only attestations may need re-review after the combined provenance format changes. Combined CI passed on run `47060139467`; user merged #40 into main at `79a575ff`.
+
+## v4.6 / v5.0 — Technical improvement and unified guided audit experience
+
+Branch `feat/technical-assurance-improvement-v4.6` from verified main `79a575ff`. The user requested a streamlined methodology-first UI inspired by their SURF-AI app: dark navy navigation, muted teal accents, pale blue-grey surfaces, one primary audit workspace and a dedicated methodology guide. Numerical replay remains optional.
+
+- `/audits/[id]/execute` is the primary entry for database audits. Frozen SMAP phase metadata, expected evidence, verification methods, candidate references, real assessment and verified counts, next outstanding requirement, original evidence upload, and stage-specific specialist links. Legacy templates retain a requirement navigator. Guide is deterministic, not generative AI or automated approval.
+- `/methodology-guide` documents the ten SMAP stages, profile/areal checks, engineering questions, deliverables and candidate standards. Dashboard uses actual saved audit rows in database mode and explicitly separates demo mode.
+- v4.6 `/audits/[id]/technical-improvement` uses current unresolved interview answers and matching frozen criteria to create a human-confirmed finding and corrective action atomically. Immutable source trail and independent closure review records; reviewer differs from author and uploader; current evidence hash and action state bind acceptance. Closure evidence must be uploaded after plan creation. Existing CAPA workflow is reused. Report/dossier includes source-linked plans and closure decisions; unresolved plans block readiness. No automatic conformity.
+- Migration `20261203100000_technical_improvement` and append-only SQL triggers. Existing data and legacy audits preserved; existing live review digests may change due to new report structure and require re-review. Sealed snapshots are not modified.
+- Validation: expanded PostgreSQL HTTP smoke suite for guided stages, human-confirmed creation, revision checks, independent closure, stale context, immutable history and report readiness. Final CI and owner review required. No merge by assistant.
+
+Next major milestone after owner merges: v5.1 intelligent audit orchestration (contextual narrative mapping and adaptive interview within the unified workspace), then governed interoperability. Browser visual acceptance on the owner's local prototype remains necessary.
