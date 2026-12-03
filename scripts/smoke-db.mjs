@@ -1153,6 +1153,13 @@ try {
   assert.equal(smapGuided.response.status,200);
   assert.equal(smapGuided.body.audit.template.revision,"SMAP-2026.1");
   assert.equal(smapGuided.body.items.length,smapView.body.status.requirementsTotal);
+  assert.equal(smapGuided.body.journey.length,10);
+  assert.equal(smapGuided.body.journey.reduce((n,p)=>n+p.total,0),smapGuided.body.items.length);
+  assert.equal(smapGuided.body.suggestedIndex,0);
+  assert.ok(smapGuided.body.items.every(i=>i.phase&&i.expectedEvidence&&i.verificationMethod));
+  assert.ok(smapGuided.body.journey.every(p=>p.prompt&&p.deliverable&&p.verified===0));
+  const legacyJourney=await request("/api/audits/"+encodeURIComponent(guidedId)+"/execution");
+  assert.equal(legacyJourney.body.journey,null);
   const smapReport=await request("/api/audits/"+encodeURIComponent(smapId)+"/report");
   assert.equal(smapReport.response.status,200);
   const reportPayload=smapReport.body.report??smapReport.body;
@@ -1685,8 +1692,68 @@ try {
   }finally{await interviewDb.$disconnect()}
   const interviewHistory=await request("/api/audits/"+encodeURIComponent(smapId)+"/events");
   assert.ok(interviewHistory.body.events.some(e=>e.action==="SMAP_TECHNICAL_INTERVIEW_RESPONSE"));
+  // v4.6: explicitly investigated gap -> finding/action -> evidence -> independent acceptance.
+  const improvementRoot="/api/audits/"+encodeURIComponent(smapId)+"/technical-improvement";
+  const improvementInitial=await request(improvementRoot);
+  assert.equal(improvementInitial.response.status,200,JSON.stringify(improvementInitial.body));
+  assert.equal(improvementInitial.body.metrics.plans,0);
+  assert.equal(improvementInitial.body.candidates.length,0);
+  const gap=interviewInitial.body.questions.find(q=>q.kind==="FORM_REMOVAL");
+  const gapAnswer=await request(interviewRoot,{method:"POST",body:JSON.stringify({...interviewRequest,
+   expectedRevision:interviewAfter.body.audit.revision,questionId:gap.id,disposition:"EVIDENCE_REQUESTED"})});
+  assert.equal(gapAnswer.response.status,201,JSON.stringify(gapAnswer.body));
+  const improvementBoard=await request(improvementRoot);
+  const candidate=improvementBoard.body.candidates.find(c=>c.answer.id===gapAnswer.body.id);
+  assert.ok(candidate&&candidate.requirements.length);
+  const planInput={expectedRevision:improvementBoard.body.audit.revision,questionId:gap.id,answerId:gapAnswer.body.id,
+   sourceDigest:gap.sourceDigest,requirementCode:candidate.requirements[0].code,title:"Synthetic processing rationale gap",
+   findingDescription:"The synthetic source omits the technical justification for the processing choice.",
+   severity:"MEDIUM",rationale:"Human reviewer identified a documentation improvement opportunity after inspecting the synthetic record.",
+   action:"Document processing settings and independently review supporting evidence.",owner:"Synthetic engineer",dueDate:null};
+  assert.equal((await request(improvementRoot,{method:"POST",body:JSON.stringify({...planInput,requirementCode:"NOT-A-REAL-REQUIREMENT"})})).response.status,409);
+  const plan=await request(improvementRoot,{method:"POST",body:JSON.stringify(planInput)});
+  assert.equal(plan.response.status,201,JSON.stringify(plan.body));
+  assert.equal((await request(improvementRoot,{method:"POST",body:JSON.stringify(planInput)})).response.status,409);
+  const planBoard=await request(improvementRoot);
+  assert.equal(planBoard.body.metrics.unresolved,1);
+  assert.equal(planBoard.body.rows[0].state,"ACTION_OPEN");
+  assert.equal(planBoard.body.rows[0].sourceTrail.question.id,gap.id);
+  assert.equal(planBoard.body.rows[0].sourceTrail.answer.id,gapAnswer.body.id);
+  const improvementReport=await request("/api/audits/"+encodeURIComponent(smapId)+"/report");
+  assert.equal(improvementReport.body.report.technicalImprovement.plans.length,1);
+  assert.ok(improvementReport.body.report.readiness.blockers.some(x=>x.includes("requires current independent closure acceptance")));
+  const closureFile=await uploadWorkflowSource(smapId,"synthetic-closure-evidence.txt",
+   "Synthetic closure record: processing rationale and independent evidence demonstration only.",planInput.requirementCode);
+  const findingPath="/api/audits/"+encodeURIComponent(smapId)+"/findings/"+encodeURIComponent(plan.body.findingId);
+  const actionPath=findingPath+"/actions/"+encodeURIComponent(plan.body.actionId);
+  const actionVerified=await request(actionPath,{method:"PATCH",body:JSON.stringify({
+   status:"VERIFIED",closureEvidence:closureFile.id,verifiedBy:"Synthetic action verifier"})});
+  assert.equal(actionVerified.response.status,200,JSON.stringify(actionVerified.body));
+  const findingClosed=await request(findingPath,{method:"PATCH",body:JSON.stringify({status:"CLOSED"})});
+  assert.equal(findingClosed.response.status,200,JSON.stringify(findingClosed.body));
+  const readyPlan=await request(improvementRoot);
+  const closureCandidate=readyPlan.body.rows[0].closureCandidates.find(c=>c.id===closureFile.id);
+  assert.ok(closureCandidate);
+  assert.equal(readyPlan.body.rows[0].state,"READY_FOR_REVIEW");
+  const reviewInput={expectedRevision:readyPlan.body.audit.revision,planId:plan.body.planId,
+   closureAssetId:closureFile.id,basisDigest:closureCandidate.basisDigest,disposition:"ACCEPTED",
+   rationale:"Independent review of synthetic closure evidence only, not a real conformity conclusion."};
+  assert.equal((await request(improvementRoot,{method:"PATCH",body:JSON.stringify(reviewInput)})).response.status,403);
+  await signInAs("ci-reviewer");
+  assert.equal((await request(improvementRoot,{method:"PATCH",body:JSON.stringify({...reviewInput,basisDigest:"f".repeat(64)})})).response.status,409);
+  const acceptedPlan=await request(improvementRoot,{method:"PATCH",body:JSON.stringify(reviewInput)});
+  assert.equal(acceptedPlan.response.status,201,JSON.stringify(acceptedPlan.body));
+  sessionCookie=adminCookie;
+  const acceptedBoard=await request(improvementRoot);
+  assert.equal(acceptedBoard.body.metrics.accepted,1);
+  assert.equal(acceptedBoard.body.rows[0].state,"ACCEPTED");
+  const planDb=new IntegrityPrismaClient();
+  try{
+   await assert.rejects(planDb.technicalImprovementPlan.delete({where:{id:plan.body.planId}}),/immutable|constraint|P2004/i);
+   await assert.rejects(planDb.technicalImprovementReview.update({where:{id:acceptedPlan.body.reviewId},data:{rationale:"Edited"}}),/immutable|constraint|P2004/i);
+  }finally{await planDb.$disconnect()}
   const changedWorkflowStandard=await request(smapRoot,{method:"POST",body:JSON.stringify({
-    expectedRevision:interviewAfter.body.audit.revision,standardId:firstStd.id,
+    expectedRevision:acceptedBoard.body.audit.revision,standardId:firstStd.id,
     designation:firstStd.designation,disposition:"APPLICABLE",
     governingDocument:"SYN customer specification revision B",
     rationale:"Qualified expert explicitly revised the synthetic governing publication applicability decision."
@@ -1695,6 +1762,9 @@ try {
   const staleInterview=await request(interviewRoot);
   assert.ok(staleInterview.body.contextError);
   assert.equal(staleInterview.body.questions.length,0);
+  const stalePlan=await request(improvementRoot);
+  assert.equal(stalePlan.body.rows[0].state,"STALE_SOURCE");
+  assert.equal(stalePlan.body.metrics.accepted,0);
   const staleWorkflow=await request(workflowRoot+workflowQuery);
   assert.equal(staleWorkflow.body.reviews[0].stale,true);
   assert.equal(staleWorkflow.body.preview.sourceDigest===workflowRequest.sourceDigest,false);
@@ -1731,6 +1801,8 @@ try {
   assert.equal((await request(methodRoot)).response.status,401);
   assert.equal((await request(replayRoot)).response.status,401);
   assert.equal((await request(replayRoot,{method:"POST",body:"{}"})).response.status,401);
+  assert.equal((await request(improvementRoot)).response.status,401);
+  assert.equal((await request(improvementRoot,{method:"POST",body:"{}"})).response.status,401);
   assert.equal((await request(workflowRoot)).response.status,401);
   assert.equal((await request(interviewRoot)).response.status,401);
   assert.equal((await request(interviewRoot,{method:"POST",body:"{}"})).response.status,401);
