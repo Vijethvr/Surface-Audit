@@ -1783,6 +1783,59 @@ try {
   }finally{await workflowDb.$disconnect()}
   const workflowEvents=await request("/api/audits/"+encodeURIComponent(smapId)+"/events");
   assert.ok(workflowEvents.body.events.some(e=>e.action==="SMAP_WORKFLOW_ASSURANCE_REVIEWED"));
+  // v5.1: independent synthetic areal audit, immutable narrative and exact-source drafts.
+  {
+   const orchestrationAuditId=smapArealProject.body.auditIds[0];
+   const orchestrationRoot="/api/audits/"+encodeURIComponent(orchestrationAuditId)+"/orchestration";
+   const initialGuide=await request(orchestrationRoot);
+   assert.equal(initialGuide.response.status,200,JSON.stringify(initialGuide.body));
+   assert.equal(initialGuide.body.version,"IAO-2026.1");
+   assert.equal(initialGuide.body.metrics.mapped,0);
+   assert.equal(initialGuide.body.turns.length,0);
+   const target=initialGuide.body.rows.find(r=>r.phase==="P04");
+   assert.ok(target);
+   const narrative={kind:"NARRATIVE",expectedRevision:initialGuide.body.audit.revision,requirementCode:target.code,
+    text:"Calibration certificate was missing from the synthetic instrument record. No actual measurement was performed."};
+   assert.equal((await request(orchestrationRoot,{method:"POST",body:JSON.stringify({...narrative,requirementCode:"NOT-A-REAL-CODE"})})).response.status,400);
+   const narrativeSaved=await request(orchestrationRoot,{method:"POST",body:JSON.stringify(narrative)});
+   assert.equal(narrativeSaved.response.status,201,JSON.stringify(narrativeSaved.body));
+   assert.equal((await request(orchestrationRoot,{method:"POST",body:JSON.stringify(narrative)})).response.status,409);
+   const mappedGuide=await request(orchestrationRoot);
+   const mapped=mappedGuide.body.rows.find(r=>r.code===target.code);
+   assert.ok(mapped.draftEligible);
+   assert.equal(mapped.suggestion.turnId,narrativeSaved.body.turnId);
+   assert.ok(narrative.text.includes(mapped.suggestion.excerpt));
+   assert.ok(["possible_gap","documentation_gap","possible_exception"].includes(mapped.coverage));
+   assert.ok(mappedGuide.body.queue.some(q=>q.code===target.code));
+   const draftInput={kind:"ACCEPT_DRAFT",expectedRevision:mappedGuide.body.audit.revision,requirementCode:target.code,
+    sourceTurnId:mapped.suggestion.turnId,suggestionDigest:mapped.suggestion.digest};
+   assert.equal((await request(orchestrationRoot,{method:"POST",body:JSON.stringify({...draftInput,suggestionDigest:"f".repeat(64)})})).response.status,409);
+   const acceptedDraft=await request(orchestrationRoot,{method:"POST",body:JSON.stringify(draftInput)});
+   assert.equal(acceptedDraft.response.status,201,JSON.stringify(acceptedDraft.body));
+   const updatedGuide=await request(orchestrationRoot);
+   assert.equal(updatedGuide.body.rows.find(r=>r.code===target.code).draftEligible,false);
+   assert.equal((await request(orchestrationRoot,{method:"POST",body:JSON.stringify({...draftInput,expectedRevision:updatedGuide.body.audit.revision})})).response.status,409);
+   const executionView=await request("/api/audits/"+encodeURIComponent(orchestrationAuditId)+"/execution");
+   const savedDraft=executionView.body.items.find(i=>i.code===target.code);
+   assert.equal(savedDraft.answer,"Not assessed");
+   assert.ok(savedDraft.comment.includes(mapped.suggestion.excerpt));
+   assert.ok(savedDraft.comment.includes(narrativeSaved.body.turnId));
+   assert.equal(savedDraft.reference,"");
+   assert.equal(savedDraft.findings.length,0);
+   assert.equal(savedDraft.technicalVerified,false);
+   const legacyGuide=await request("/api/audits/"+encodeURIComponent(orchestrationAuditId)+"/procedure/dialogue");
+   assert.equal(legacyGuide.body.turns[0].id,narrativeSaved.body.turnId);
+   // The viewer fixture was intentionally disabled by an earlier security test.
+   // Use the active independent reviewer to exercise read-only API permissions.
+   await signInAs("ci-reviewer");
+   assert.equal((await request(orchestrationRoot)).response.status,200);
+   assert.equal((await request(orchestrationRoot,{method:"POST",body:JSON.stringify({...narrative,expectedRevision:updatedGuide.body.audit.revision})})).response.status,403);
+   sessionCookie=adminCookie;
+   const guideDb=new IntegrityPrismaClient();
+   try{
+    await assert.rejects(guideDb.procedureDialogueTurn.update({where:{id:narrativeSaved.body.turnId},data:{text:"Silent edit"}}),/immutable|append-only|constraint|P2004/i);
+   }finally{await guideDb.$disconnect()}
+  }
   const logout=await request("/api/auth/logout",{method:"POST",body:"{}"});
   assert.equal(logout.response.status,200);
   sessionCookie="";
@@ -1792,6 +1845,7 @@ try {
   assert.equal((await request("/api/templates")).response.status,401);
   assert.equal((await request("/api/projects")).response.status,401);
   assert.equal((await request("/api/methodologies")).response.status,401);
+  assert.equal((await request("/api/audits/"+encodeURIComponent(smapArealProject.body.auditIds[0])+"/orchestration")).response.status,401);
   assert.equal((await request(guidedRoot)).response.status,401);
   assert.equal((await request(procedureRoot+"/analyze",{method:"POST",body:"{}"})).response.status,401);
   assert.equal((await request(conversationRoot)).response.status,401);

@@ -1,0 +1,33 @@
+"use client";
+import {useCallback,useEffect,useState} from "react";
+type Row={code:string;title:string;phase:string|null;coverage:string;followUp:string;evidenceState:string;verified:boolean;draftEligible:boolean;expectedEvidence:string|null;suggestion:{turnId:string;excerpt:string;author:string;digest:string}|null};
+type Board={audit:{revision:number;status:string};turns:Array<{id:string;sequence:number;text:string;author:string;requirementCode:string|null}>;rows:Row[];queue:Row[];metrics:{mapped:number;draftEligible:number;openQuestions:number;evidenceAlerts:number;verified:number};limits:{maxTurns:number;maxCharacters:number;usedCharacters:number};notice:string};
+const label=(v:string)=>v.replaceAll("_"," ").toLowerCase();
+export default function AuditAssistant({auditId,revision,phase,requirementCode,editable,locked,onChanged,onSelect}:{auditId:string;revision:number;phase:string|null;requirementCode:string;editable:boolean;locked:boolean;onChanged:()=>Promise<void>;onSelect:(code:string)=>void}){
+ const [board,setBoard]=useState<Board|null>(null);const [text,setText]=useState("");const [target,setTarget]=useState<string|null>(null);const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [notice,setNotice]=useState("");const [scope,setScope]=useState<"stage"|"all">("stage");
+ const endpoint="/api/audits/"+encodeURIComponent(auditId)+"/orchestration";
+ const load=useCallback(async()=>{const r=await fetch(endpoint,{cache:"no-store"});const d=await r.json();if(!r.ok)throw Error(d.error??"Assistant unavailable");setBoard(d)},[endpoint]);
+ useEffect(()=>{void load().catch(e=>setError(String(e)))},[load,revision]);
+ const rows=board?.rows.filter(r=>scope==="all"||!phase||r.phase===phase)??[];
+ const queue=board?.queue.filter(r=>scope==="all"||!phase||r.phase===phase)??[];
+ const selected=board?.rows.find(r=>r.code===target);
+ const writable=editable&&!locked&&!busy&&board?.audit.status!=="COMPLETED"&&board?.audit.revision===revision;
+ async function save(payload:object){if(!writable)return;setBusy(true);setError("");setNotice("");try{
+  const r=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({expectedRevision:revision,...payload})});const d=await r.json();if(!r.ok)throw Error(d.error??"Unable to save");
+  if("kind" in payload&&payload.kind==="NARRATIVE"){setText("");setTarget(null);setNotice("Narrative saved; contextual questions refreshed.")}else setNotice("Draft observation saved. Assessment remains Not assessed.");
+  await onChanged();await load();
+ }catch(e){setError(String(e))}finally{setBusy(false)}}
+ return <section className="orchestration-panel"><div className="orchestration-head"><div><p className="eyebrow">INTELLIGENT AUDIT GUIDE · LOCAL</p><h2>Describe, investigate, verify</h2><p>Tell the assistant what was actually done. It maps your words to relevant requirements and identifies questions to investigate.</p></div><span className="orchestration-local">Deterministic · no external AI</span></div>
+ {error&&<p role="alert" className="storage-error">{error} <button type="button" className="secondary" onClick={()=>void load().then(()=>setError("")).catch(e=>setError(String(e)))}>Reload guide</button></p>}
+ {notice&&<p role="status" className="storage-banner">{notice}</p>}
+ {board&&<><div className="orchestration-metrics"><span><b>{board.metrics.mapped}</b> mapped requirements</span><span><b>{board.metrics.openQuestions}</b> follow-ups</span><span><b>{board.metrics.evidenceAlerts}</b> evidence alerts</span></div>
+ <label>{selected?"Respond to "+selected.code+" · "+selected.title:"Describe your procedure"}<textarea rows={4} maxLength={1800} value={text} onChange={e=>setText(e.target.value)} placeholder="Describe the instrument, measurement settings, processing and the records you actually inspected. Mention any missing or uncertain steps." disabled={!editable||locked||busy}/></label>
+ <div className="orchestration-actions"><button type="button" className="primary" disabled={!writable||text.trim().length<12||board.turns.length>=board.limits.maxTurns} onClick={()=>void save({kind:"NARRATIVE",text,requirementCode:target})}>Save narrative & refresh guidance</button>{target&&<button type="button" className="secondary" onClick={()=>setTarget(null)}>General narrative</button>}<small>{board.turns.length}/{board.limits.maxTurns} notes · {board.limits.usedCharacters}/{board.limits.maxCharacters} characters</small></div>
+ {locked&&<p>Save or discard assessment edits before adding narrative or accepting a draft.</p>}
+ <div className="orchestration-scope"><button type="button" className={scope==="stage"?"primary":"secondary"} onClick={()=>setScope("stage")}>Current stage</button><button type="button" className={scope==="all"?"primary":"secondary"} onClick={()=>setScope("all")}>Across all stages</button></div>
+ <h3>Next technical questions</h3>{!queue.length&&<p>No open questions from the current projection. This does not imply conformity.</p>}
+ {queue.slice(0,5).map(r=><article key={r.code} className="orchestration-row"><strong>{r.code} · {r.title}</strong><p>{r.followUp}</p><small>{label(r.coverage)} · evidence: {label(r.evidenceState)}</small><div className="orchestration-actions"><button type="button" className="secondary" disabled={!editable||locked||busy} onClick={()=>setTarget(r.code)}>Answer question</button><button type="button" className="linkbtn" onClick={()=>onSelect(r.code)}>Inspect requirement</button></div></article>)}
+ <details open={undefined}><summary>Review mapped narrative ({rows.filter(r=>r.suggestion).length})</summary>{rows.filter(r=>r.suggestion).map(r=><article key={r.code} className="orchestration-row"><strong>{r.code} · {r.title}{r.code===requirementCode?" · current":""}</strong><blockquote>{r.suggestion!.excerpt}</blockquote><small>Original note · {r.suggestion!.author} · {label(r.coverage)}</small><div className="orchestration-actions">{r.draftEligible&&<button type="button" className="secondary" disabled={!writable} onClick={()=>void save({kind:"ACCEPT_DRAFT",requirementCode:r.code,sourceTurnId:r.suggestion!.turnId,suggestionDigest:r.suggestion!.digest})}>Confirm as draft observation</button>}<button type="button" className="linkbtn" onClick={()=>onSelect(r.code)}>Review assessment</button></div></article>)}</details>
+ <details><summary>Original narrative history ({board.turns.length})</summary>{board.turns.map(t=><article key={t.id} className="orchestration-row"><small>Note {t.sequence} · {t.author} · {t.requirementCode??"General procedure"}</small><p>{t.text}</p></article>)}</details><p className="orchestration-boundary">{board.notice}</p></>}
+ </section>
+}

@@ -1,6 +1,7 @@
 "use client";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import Link from "next/link";
+import AuditAssistant from "@/components/audit-assistant";
 
 type Finding={id:string;title:string;severity:string;status:string;actions:Array<{id:string;description:string;owner:string;status:string}>};
 type Evidence={id:string;reference:string;description:string|null};
@@ -52,6 +53,7 @@ export default function GuidedExecution({params}:{params:Promise<{id:string}>}){
   setEvidenceRef("");setEvidenceDescription("");setNotice("");
  },[item?.code,item?.answer,item?.comment,item?.reference]);
  const canSave=editable&&data?.audit.status!=="COMPLETED";
+ const unsaved=Boolean(item&&(answer!==item.answer||comment!==item.comment||reference!==item.reference||findingEnabled||evidenceEnabled));
  const percent=data?Math.round(data.counts.assessed/Math.max(data.counts.total,1)*100):0;
  const categories=useMemo(()=>({unassessed:data?.items.filter(i=>i.answer==="Not assessed").length??0,
   attention:data?.items.filter(i=>i.blockers.length>0&&i.answer!=="Not assessed").length??0,
@@ -105,7 +107,7 @@ export default function GuidedExecution({params}:{params:Promise<{id:string}>}){
       <span><strong>{req.code}</strong><small>{req.title}</small></span></button>)}
     </aside>
     <section className="guided-editor">
-     {item&&<>{phase&&<section className="journey-context"><p className="eyebrow">STAGE {String(phase.number).padStart(2,"0")} / 10</p><h2>{phase.title}</h2><p>{phase.purpose}</p><div className="journey-question"><strong>Technical guide</strong><p>{phase.prompt}</p><small>Stage deliverable: {phase.deliverable}</small></div><div className="journey-tools">{phase.tools.filter(([path])=>path!=="data-replay").map(([path,label])=><Link key={path} href={base+path}>{label} →</Link>)}</div><details><summary>Additional technical tools</summary><div className="journey-tools"><Link href={base+"sufficiency"}>Verify evidence sufficiency</Link><Link href={base+"evidence-intelligence"}>Inspect original evidence</Link>{phase.tools.filter(([path])=>path==="data-replay").map(([path,label])=><Link key={path} href={base+path}>{label}</Link>)}</div></details><Link href={"/methodology-guide#"+phase.id}>Read stage guidance ↗</Link></section>}<div className="guided-step-title"><div><p className="eyebrow">STEP {position+1} OF {data.items.length} · {item.code}</p>
+     {item&&<>{phase&&<section className="journey-context"><p className="eyebrow">STAGE {String(phase.number).padStart(2,"0")} / 10</p><h2>{phase.title}</h2><p>{phase.purpose}</p><div className="journey-question"><strong>Technical guide</strong><p>{phase.prompt}</p><small>Stage deliverable: {phase.deliverable}</small></div><div className="journey-tools">{phase.tools.filter(([path])=>path!=="data-replay").map(([path,label])=><Link key={path} href={base+path}>{label} →</Link>)}</div><details><summary>Additional technical tools</summary><div className="journey-tools"><Link href={base+"sufficiency"}>Verify evidence sufficiency</Link><Link href={base+"evidence-intelligence"}>Inspect original evidence</Link>{phase.tools.filter(([path])=>path==="data-replay").map(([path,label])=><Link key={path} href={base+path}>{label}</Link>)}</div></details><Link href={"/methodology-guide#"+phase.id}>Read stage guidance ↗</Link></section>}<AuditAssistant auditId={auditId} revision={data.audit.revision} phase={item.phase} requirementCode={item.code} editable={Boolean(canSave)} locked={busy||unsaved} onChanged={load} onSelect={code=>{const next=data.items.find(i=>i.code===code);if(next)select(next.index)}}/><div className="guided-step-title"><div><p className="eyebrow">STEP {position+1} OF {data.items.length} · {item.code}</p>
       <h2>{item.title}</h2><p>{item.ready?"Requirement checks satisfied in current records.":"Complete the assessment and supporting evidence below."}</p></div>
       <span className={"guided-status "+(item.ready?"complete":"")}>{item.ready?"Ready":"Needs work"}</span></div>
      {item.blockers.length>0&&<div className="guided-blockers"><strong>Requirement issues</strong><ul>{item.blockers.map(b=><li key={b}>{b}</li>)}</ul></div>}
