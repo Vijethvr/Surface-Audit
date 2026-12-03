@@ -30,7 +30,7 @@ async function load(id:string){
  const turns=audit.dialogue?.turns??[];
  const suff=await loadSufficiency(id);
  const board=orchestrate(turns,requirements,raw.answers??{},suff?.board?.rows??[]);
- return {audit,requirements,raw,turns,board,truncated:turns.length>MAX_TURNS||requirements.length>100};
+ return {audit,requirements,raw,turns,board,technicalHistoryTruncated:Boolean(suff?.limits?.hasTruncatedHistory),truncated:turns.length>MAX_TURNS||requirements.length>100};
 }
 export async function GET(request:Request,ctx:{params:Promise<{id:string}>}){
  const denied=await requireLocalPrototype(request);if(denied)return denied;
@@ -48,7 +48,7 @@ export async function GET(request:Request,ctx:{params:Promise<{id:string}>}){
    const file=await prisma.evidenceAsset.findFirst({where:{id:current.manifestAssetId,auditId:id},select:{bytes:true,mimeType:true,sha256:true,sizeBytes:true}});
    if(file&&file.mimeType==="text/plain"&&file.bytes.length===file.sizeBytes&&evidenceDigest(file.bytes)===file.sha256){try{manifest=parseManifest(file.bytes)}catch{/* suppress unsupported manifest rather than invent context */}}
   }
-  engineering=engineeringReview({mode,rows:board.rows,manifest,interview:improvement?.valid?improvement.projected:null,plans:improvement?.valid?improvement.rows:[],truncated:Boolean(improvement?.valid&&improvement.truncated)});
+  engineering=engineeringReview({mode,rows:board.rows,manifest,interview:improvement?.valid?improvement.projected:null,plans:improvement?.valid?improvement.rows:[],truncated:data.technicalHistoryTruncated||Boolean(improvement?.valid&&improvement.truncated)});
   const latest=await prisma.audit.findUnique({where:{id},select:{revision:true}});
   if(latest?.revision!==audit.revision)return fail("Audit changed during engineering projection; reload.");
  }

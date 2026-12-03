@@ -1,3 +1,5 @@
+> **Current continuity:** v5.1 PR #43 merged at `91a09093`. v5.2 branch `feat/engineering-intelligence-v5.2` removes invented dashboard metrics and integrates EIR engineering investigations plus bounded real portfolio evidence counts. See MILESTONE_LOG.md. Final CI and owner merge required.
+
 > **Current continuity:** PR #42 merged at `4640592` after both quality gates passed. v5.1 branch `feat/intelligent-audit-orchestration-v5.1` integrates narrative-driven local guidance into the ten-stage workspace. Read the latest MILESTONE_LOG.md section before continuing. Owner alone merges.
 
 > **Current continuity (2026-12-03):** Read [MILESTONE_LOG.md](MILESTONE_LOG.md) first. PR #40 is merged into main at `79a575ff`; v4.6 and v5.0 are combined on `feat/technical-assurance-improvement-v4.6`. The product now prioritizes a ten-stage guided workspace and methodology guide over standalone technical modules. The owner alone merges after both CI jobs pass. See the latest milestone log for implementation boundaries and next steps.

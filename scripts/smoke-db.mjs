@@ -1752,6 +1752,19 @@ try {
    await assert.rejects(planDb.technicalImprovementPlan.delete({where:{id:plan.body.planId}}),/immutable|constraint|P2004/i);
    await assert.rejects(planDb.technicalImprovementReview.update({where:{id:acceptedPlan.body.reviewId},data:{rationale:"Edited"}}),/immutable|constraint|P2004/i);
   }finally{await planDb.$disconnect()}
+  // v5.2: current external review, resolved interview exclusion and accepted closure.
+  {
+   const engineeringUrl="/api/audits/"+encodeURIComponent(smapId)+"/orchestration";
+   const engineeringView=await request(engineeringUrl);
+   assert.equal(engineeringView.response.status,200,JSON.stringify(engineeringView.body));
+   const eng=engineeringView.body.engineering;
+   assert.equal(eng.version,"EIR-2026.1");
+   assert.equal(eng.counts.requirements,engineeringView.body.rows.length);
+   assert.equal(eng.counts.verified,engineeringView.body.rows.filter(r=>r.verified).length);
+   assert.ok(eng.leads.some(l=>l.kind==="FILTER_CONTEXT"&&l.refs.some(r=>r.id===recordedWorkflow.body.id)));
+   assert.ok(!eng.leads.some(l=>l.kind==="STALE_WORKFLOW"||l.kind==="IMPROVEMENT_CLOSURE"));
+   assert.ok(eng.leads.every(l=>l.refs.length&&l.question&&l.phases.length));
+  }
   const changedWorkflowStandard=await request(smapRoot,{method:"POST",body:JSON.stringify({
     expectedRevision:acceptedBoard.body.audit.revision,standardId:firstStd.id,
     designation:firstStd.designation,disposition:"APPLICABLE",
@@ -1765,6 +1778,22 @@ try {
   const stalePlan=await request(improvementRoot);
   assert.equal(stalePlan.body.rows[0].state,"STALE_SOURCE");
   assert.equal(stalePlan.body.metrics.accepted,0);
+  {
+   const staleEngineering=await request("/api/audits/"+encodeURIComponent(smapId)+"/orchestration");
+   assert.equal(staleEngineering.response.status,200,JSON.stringify(staleEngineering.body));
+   const leads=staleEngineering.body.engineering.leads;
+   assert.ok(leads.some(l=>l.kind==="STALE_WORKFLOW"&&l.refs.some(r=>r.id===recordedWorkflow.body.id)));
+   assert.ok(leads.some(l=>l.kind==="IMPROVEMENT_CLOSURE"&&l.refs.some(r=>r.id===plan.body.planId)));
+   assert.ok(!leads.some(l=>l.kind.startsWith("INTERVIEW_")||l.kind==="FILTER_CONTEXT"));
+   const portfolio=await request("/api/operations");
+   assert.equal(portfolio.response.status,200,JSON.stringify(portfolio.body));
+   const register=portfolio.body.engineering;
+   assert.ok(register.rows.length<=register.limit);
+   const item=register.rows.find(r=>r.id===smapId);
+   assert.ok(item?.available);
+   assert.equal(item.total,staleEngineering.body.engineering.counts.requirements);
+   assert.equal(item.verified,staleEngineering.body.engineering.counts.verified);
+  }
   const staleWorkflow=await request(workflowRoot+workflowQuery);
   assert.equal(staleWorkflow.body.reviews[0].stale,true);
   assert.equal(staleWorkflow.body.preview.sourceDigest===workflowRequest.sourceDigest,false);
@@ -1792,6 +1821,9 @@ try {
    assert.equal(initialGuide.body.version,"IAO-2026.1");
    assert.equal(initialGuide.body.metrics.mapped,0);
    assert.equal(initialGuide.body.turns.length,0);
+   assert.equal(initialGuide.body.engineering.counts.assessed,0);
+   assert.equal(initialGuide.body.engineering.counts.verified,0);
+   assert.equal(initialGuide.body.engineering.leads.length,0);
    const target=initialGuide.body.rows.find(r=>r.phase==="P04");
    assert.ok(target);
    const narrative={kind:"NARRATIVE",expectedRevision:initialGuide.body.audit.revision,requirementCode:target.code,
