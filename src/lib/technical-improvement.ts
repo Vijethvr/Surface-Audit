@@ -27,7 +27,7 @@ export async function loadImprovement(id:string){
   prisma.technicalImprovementPlan.findMany({where:{auditId:id},orderBy:[{createdAt:"desc"},{id:"desc"}],take:100}),
   prisma.technicalImprovementReview.findMany({where:{auditId:id},orderBy:[{createdAt:"desc"},{id:"desc"}],take:500}),
   prisma.finding.findMany({where:{auditId:id},include:{actions:{orderBy:{id:"asc"}}},take:250}),
-  prisma.evidenceAsset.findMany({where:{auditId:id},select:{id:true,filename:true,requirementCode:true,sha256:true,sizeBytes:true,bytes:true,uploadedBy:true},take:40})
+  prisma.evidenceAsset.findMany({where:{auditId:id},select:{id:true,filename:true,requirementCode:true,sha256:true,sizeBytes:true,bytes:true,uploadedBy:true,createdAt:true},take:40})
  ]);
  const projected=projectInterview(interview);
  const template=interview.audit.templateSnapshot as {criteria?:Array<{code:string;text:string;phase:string;standards?:string[]}>};
@@ -44,14 +44,14 @@ export async function loadImprovement(id:string){
   const question=projected.questions.find(q=>q.id===plan.questionId);
   const answer=interview.answers.find(a=>a.id===plan.answerId&&a.questionId===plan.questionId);
   const sourceCurrent=Boolean(!projected.error&&projected.current?.id===plan.workflowReviewId&&projected.current?.sourceDigest===plan.sourceDigest&&question&&answer?.sourceDigest===plan.sourceDigest);
-  const evidence=files.filter(a=>a.requirementCode===plan.requirementCode&&a.integrity&&
+  const evidence=files.filter(a=>a.requirementCode===plan.requirementCode&&a.integrity&&a.createdAt>=plan.createdAt&&
    a.id!==projected.current?.manifestAssetId&&a.id!==projected.current?.reportAssetId);
   const history=reviews.filter(v=>v.planId===plan.id);
   // Fingerprint technical action state and closure evidence, not the audit revision,
   // so unrelated edits do not invalidate acceptance.
   const closureCandidates=evidence.map(file=>({id:file.id,filename:file.filename,sha256:file.sha256,
    uploadedBy:file.uploadedBy,basisDigest:workflowDigest({version:improvementVersion,planId:plan.id,
-    sourceDigest:plan.sourceDigest,sourceCurrent,finding:finding?{id:finding.id,title:finding.title,
+    sourceDigest:plan.sourceDigest,sourceCurrent,finding:finding?{id:finding.id,status:finding.status,title:finding.title,
     description:finding.description,severity:finding.severity}:null,
     actions:finding?.actions.map(a=>({id:a.id,description:a.description,owner:a.owner,dueDate:a.dueDate?.toISOString()??null,
       status:a.status,closureEvidence:a.closureEvidence,verifiedBy:a.verifiedBy,verifiedAt:a.verifiedAt?.toISOString()??null}))??[],
