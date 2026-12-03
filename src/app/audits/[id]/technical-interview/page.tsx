@@ -47,7 +47,7 @@ export default function TechnicalInterview({params}:{params:Promise<{id:string}>
   <div className="management-header"><div><p className="eyebrow">SMAP / CTI-2026.1</p>
    <h1>Contextual Technical Interview</h1>
    <p>Question processing choices, locate original evidence and preserve a technical rationale—without re-running the measurement software.</p></div>
-   <Link href={"/audits/"+encodeURIComponent(id)+"/workflow-assurance"}>Workflow Assurance →</Link></div>
+   <Link href={"/audits/"+encodeURIComponent(id)+"/workflow-assurance"}>Workflow Assurance →</Link><Link href={"/audits/"+encodeURIComponent(id)+"/technical-improvement"}>Improvement plan →</Link><Link href={"/audits/"+encodeURIComponent(id)+"/execute"}>Guided audit →</Link></div>
   {error&&<p role="alert" className="storage-error">{error}</p>}
   {notice&&<p role="status" className="storage-banner">{notice}</p>}
   {board&&<><p><strong>{board.audit.client} · {board.audit.title}</strong> · Audit revision {board.audit.revision}</p>

@@ -14,6 +14,7 @@ const decisions=[{value:"APPLICABLE",label:"Applies to this audit"},{value:"NOT_
 export default function SmapAssurance({params}:{params:Promise<{id:string}>}){
  const [id,setId]=useState("");const [board,setBoard]=useState<Board|null>(null);
  const [phase,setPhase]=useState("P01");const [tab,setTab]=useState<"protocol"|"standards">("protocol");
+ useEffect(()=>{if(new URLSearchParams(window.location.search).get("tab")==="standards")setTab("standards")},[]);
  const [picked,setPicked]=useState<Standard|null>(null);const [disposition,setDisposition]=useState("APPLICABLE");
  const [designation,setDesignation]=useState("");const [governingDocument,setGoverningDocument]=useState("");const [rationale,setRationale]=useState("");
  const [editable,setEditable]=useState(false);const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [notice,setNotice]=useState("");
@@ -38,8 +39,7 @@ export default function SmapAssurance({params}:{params:Promise<{id:string}>}){
  <header className="smap-header"><div><Link className="management-return" href={"/audits/"+encodeURIComponent(id)+"/execute"}>Guided audit execution</Link>
   <p className="eyebrow">SURFACE AUDIT · CONTROLLED METHOD · SMAP</p><h1>Surface Measurement Assurance Protocol</h1>
   <p>{board?.audit.title??"Technical protocol"} · {board?.protocol.mode??"Mode"} · {board?.protocol.release??"—"}</p></div>
-  <div className="smap-top-links"><Link href={"/audits/"+encodeURIComponent(id)+"/workflow-assurance"}>Analysis Workflow Assurance</Link><Link href={"/audits/"+encodeURIComponent(id)+"/data-replay"}>Numerical data replay</Link><Link href={"/audits/"+encodeURIComponent(id)+"/method-studio"}>Measurement Method Studio</Link><Link href={"/audits/"+encodeURIComponent(id)+"/sufficiency"}>Technical evidence sufficiency</Link><Link href={"/audits/"+encodeURIComponent(id)+"/copilot"}>Procedure copilot</Link>
-   <Link href={"/audits/"+encodeURIComponent(id)+"/evidence-intelligence"}>Evidence intelligence</Link><Link href={"/reports/"+encodeURIComponent(id)}>Audit report</Link></div></header>
+  <div className="smap-top-links"><Link href="/methodology-guide">Methodology guide</Link><Link href={"/reports/"+encodeURIComponent(id)}>Audit report</Link></div></header>
  <div className="storage-banner">Standards-informed original SMAP interpretation, not a clause-by-clause reproduction of copyrighted standards or certification of conformity. Review actual licensed standards and contractual drawing editions before technical conclusions. Development data only.</div>
  {error&&<p role="alert" className="storage-error">{error}</p>}
  {notice&&<p role="status" className="storage-banner">{notice}</p>}
@@ -59,7 +59,7 @@ export default function SmapAssurance({params}:{params:Promise<{id:string}>}){
       <div><b>AUDITOR VERIFICATION METHOD</b><p>{c.verificationMethod}</p></div></div>
      <div className="smap-criterion-footer"><div>{c.standards.map(id=><button type="button" key={id}
       onClick={()=>{setTab("standards");const found=board.standards.find(s=>s.id===id);if(found)choose(found)}}>{id}</button>)}</div>
-      <Link href={"/audits/"+encodeURIComponent(board.audit.id)+"/execute"}>Assess requirement →</Link></div>
+      <Link href={"/audits/"+encodeURIComponent(board.audit.id)+"/execute?requirement="+encodeURIComponent(c.code)}>Assess requirement →</Link></div>
     </article>)}</div></>}</section></div>:
    <section className="smap-register"><div className="smap-register-head"><div><h2>Which references actually govern this audit?</h2>
     <p>Published edition ≠ automatically applicable contractual edition. Document the source of authority and any exclusions or substitutions before relying on a standard in a technical assessment.</p></div>
