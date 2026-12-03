@@ -44,6 +44,8 @@ model Audit {
   sufficiencyReviews TechnicalSufficiencyReview[]
   methodVerificationReviews MethodVerificationReview[]
   measurementReplays MeasurementReplay[]
+  workflowAssuranceReviews WorkflowAssuranceReview[]
+  technicalInterviewAnswers TechnicalInterviewAnswer[]
   createdAt  DateTime     @default(now())
   updatedAt  DateTime     @updatedAt
 
@@ -417,6 +419,43 @@ model MethodVerificationReview {
  actor String
  createdAt DateTime @default(now())
  @@index([auditId,createdAt])
+}
+
+// Operator-authored assurance of external analysis-workflow evidence.
+// This is an immutable review of a report/transcript, not a software export
+// authenticity check, ISO judgment or native MountainsMap parser.
+model WorkflowAssuranceReview {
+ id String @id @default(cuid())
+ auditId String
+ audit Audit @relation(fields:[auditId],references:[id],onDelete:Restrict)
+ manifestAssetId String
+ manifestSha256 String
+ reportAssetId String
+ reportSha256 String
+ sourceDigest String
+ content Json
+ actor String
+ createdAt DateTime @default(now())
+ @@index([auditId,createdAt])
+ @@index([manifestAssetId])
+}
+
+// v4.5: immutable, human-authored responses tied to a source-bound interview.
+model TechnicalInterviewAnswer {
+ id String @id @default(cuid())
+ auditId String
+ audit Audit @relation(fields:[auditId],references:[id],onDelete:Restrict)
+ workflowReviewId String
+ questionId String
+ sourceDigest String
+ disposition String
+ response String
+ verificationBasis String
+ sourceLocator String?
+ actor String
+ createdAt DateTime @default(now())
+ @@index([auditId,createdAt])
+ @@index([workflowReviewId,questionId])
 }
 
 // Audited, immutable deterministic replay of a bounded original TXT dataset.

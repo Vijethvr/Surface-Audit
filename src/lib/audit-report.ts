@@ -56,6 +56,14 @@ export async function buildAuditReport(id:string){
   ["P03","P06","P07"].includes(r.phase??"")&&answers[r.code]?.answer==="Conforms")&&
   !sufficiency.metrics.methodPackageReviewed)
   blockers.push("SMAP instrument/method verification package needs a current fully-reviewed, source-consistent record.");
+ // External workflow audits are optional: do not require a report if this
+ // measurement was not analyzed in a third-party application. But if such
+ // a review exists, its unresolved/stale state cannot support a positive
+ // processing/conformity assertion.
+ if(smap&&sufficiency&&sufficiency.metrics.workflowReviews>0&&
+  requirements.some(r=>["P06","P08"].includes(r.phase??"")&&answers[r.code]?.answer==="Conforms")&&
+  (!sufficiency.metrics.workflowReviewCurrent||sufficiency.metrics.workflowNeedsClarification))
+  blockers.push("External analysis workflow has stale or unresolved technical review; resolve its evidence before positive processing/conformity closure.");
  if(smap&&sufficiency)for(const r of sufficiency.rows){
   // Only a positive conformity claim requires a fresh sufficiency attestation.
   // Nonconformity and Not applicable retain their existing audit review rules.
@@ -103,6 +111,14 @@ export async function buildAuditReport(id:string){
    latestSourceConsistent:sufficiency.metrics.numericalReplayCurrent,
    operatorComparisonFlag:sufficiency.metrics.numericalComparisonFlag,
    notice:"Descriptive height statistics, not ISO Ra/Rq/Sa/Sq or a conformity decision. Differences compare only identical user-declared descriptive metrics."
+  }:null,
+  workflowAssurance:smap&&sufficiency?{
+   originalFramework:"Analysis Workflow Assurance Protocol — WAP-2026.1",
+   recordedReviews:sufficiency.metrics.workflowReviews,
+   currentSourceContext:sufficiency.metrics.workflowReviewCurrent,
+   unresolvedTechnicalQuestions:sufficiency.metrics.workflowNeedsClarification,
+   evidenceBoundary:"External software workflow transcription and report are independently reviewed, not machine-verified or recomputed",
+   referenceTypes:["User-provided analysis report","Operator-transcribed workflow manifest","Applicable contractual SMAP specification"]
   }:null,
   methodVerification:smap&&sufficiency?{
    recordedPackages:sufficiency.metrics.methodPackages,

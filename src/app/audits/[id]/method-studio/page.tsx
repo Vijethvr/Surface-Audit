@@ -65,7 +65,7 @@ export default function MethodStudio({params}:{params:Promise<{id:string}>}){
   <header className="mvs-head"><div><Link href={"/audits/"+encodeURIComponent(id)+"/smap"} className="management-return">Back to Surface Measurement Assurance Protocol</Link>
    <p className="eyebrow">METHOD VERIFICATION STUDIO · MVS-2026.1</p><h1>Verify the measurement method, not just the record.</h1>
    <p>{board?.audit.title??"Technical review"} · {board?.mode??"Mode"} · audit revision {board?.audit.revision??"—"}</p></div>
-   <nav className="mvs-links"><Link href={"/audits/"+encodeURIComponent(id)+"/data-replay"}>Measurement data replay</Link><Link href={"/audits/"+encodeURIComponent(id)+"/sufficiency"}>Evidence maturity</Link>
+   <nav className="mvs-links"><Link href={"/audits/"+encodeURIComponent(id)+"/workflow-assurance"}>Analysis workflow assurance</Link><Link href={"/audits/"+encodeURIComponent(id)+"/data-replay"}>Measurement data replay</Link><Link href={"/audits/"+encodeURIComponent(id)+"/sufficiency"}>Evidence maturity</Link>
     <Link href={"/audits/"+encodeURIComponent(id)+"/evidence-intelligence"}>Original evidence</Link>
     <Link href={"/audits/"+encodeURIComponent(id)+"/execute"}>Guided execution</Link></nav></header>
   <div className="storage-banner">Original instrument-family prompts and a limited uncertainty worksheet. Not a reproduction of ISO clauses, metrological method validation, certification, or automatic conformance. All technical settings, assumptions and sources require qualified review.</div>
