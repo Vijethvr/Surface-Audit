@@ -5,6 +5,10 @@ import {getSession} from "@/lib/local-auth";
 import {defaultRequirements} from "@/lib/audit-report";
 import {loadSufficiency} from "@/lib/technical-sufficiency";
 import {orchestrate} from "@/lib/audit-orchestration";
+import {engineeringReview} from "@/lib/engineering-review";
+import {loadImprovement} from "@/lib/technical-improvement";
+import {parseManifest} from "@/lib/workflow-assurance";
+import {evidenceDigest} from "@/lib/evidence-vault";
 import {MAX_TURNS,MAX_TRANSCRIPT,transcript} from "@/lib/procedure-dialogue";
 import type {Requirement} from "@/lib/procedure-intelligence";
 import type {Prisma} from "@prisma/client";
@@ -20,7 +24,7 @@ async function load(id:string){
  const audit=await prisma.audit.findUnique({where:{id},select:{id:true,title:true,status:true,revision:true,templateSnapshot:true,
  record:{select:{content:true}},dialogue:{include:{turns:{orderBy:{sequence:"asc"},take:MAX_TURNS+1}}}}});
  if(!audit)return null;
- const template=audit.templateSnapshot as {criteria?:Requirement[]}|null;
+ const template=audit.templateSnapshot as {criteria?:Requirement[];methodologyId?:string}|null;
  const requirements:Requirement[]=Array.isArray(template?.criteria)?template.criteria.map(x=>({...x})):defaultRequirements.map(x=>({...x}));
  const raw=(audit.record?.content??{}) as {answers?:Record<string,{answer?:string;comment?:string;reference?:string}>;summary?:string;reviewer?:string};
  const turns=audit.dialogue?.turns??[];
@@ -33,7 +37,22 @@ export async function GET(request:Request,ctx:{params:Promise<{id:string}>}){
  const {id}=await ctx.params;const data=await load(id);if(!data)return fail("Audit not found",404);
  if(data.truncated)return fail("Narrative history exceeds supported bounds.");
  const {audit,turns,board}=data;
- return NextResponse.json({audit:{id:audit.id,title:audit.title,status:audit.status,revision:audit.revision},turns,...board,
+ const template=audit.templateSnapshot as {methodologyId?:string}|null;
+ const mode=template?.methodologyId==="standard:smap-profile"?"PROFILE":template?.methodologyId==="standard:smap-areal"?"AREAL":null;
+ let engineering:null|ReturnType<typeof engineeringReview>=null;
+ if(mode){
+  const improvement=await loadImprovement(id);
+  const current=improvement?.valid?improvement.projected.current:null;
+  let manifest=null;
+  if(current&&!current.stale){
+   const file=await prisma.evidenceAsset.findFirst({where:{id:current.manifestAssetId,auditId:id},select:{bytes:true,mimeType:true,sha256:true,sizeBytes:true}});
+   if(file&&file.mimeType==="text/plain"&&file.bytes.length===file.sizeBytes&&evidenceDigest(file.bytes)===file.sha256){try{manifest=parseManifest(file.bytes)}catch{/* suppress unsupported manifest rather than invent context */}}
+  }
+  engineering=engineeringReview({mode,rows:board.rows,manifest,interview:improvement?.valid?improvement.projected:null,plans:improvement?.valid?improvement.rows:[],truncated:Boolean(improvement?.valid&&improvement.truncated)});
+  const latest=await prisma.audit.findUnique({where:{id},select:{revision:true}});
+  if(latest?.revision!==audit.revision)return fail("Audit changed during engineering projection; reload.");
+ }
+ return NextResponse.json({audit:{id:audit.id,title:audit.title,status:audit.status,revision:audit.revision},turns,...board,engineering,
   limits:{maxTurns:MAX_TURNS,maxCharacters:MAX_TRANSCRIPT,usedCharacters:transcript(turns).length}},{headers});
 }
 export async function POST(request:Request,ctx:{params:Promise<{id:string}>}){

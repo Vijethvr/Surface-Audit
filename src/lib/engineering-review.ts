@@ -16,7 +16,7 @@ const dependencies=[
 ] as const;
 export function engineeringReview(c:Context){
  const leads:Lead[]=[];
- const add=(v:Omit<Lead,"id">)=>{leads.push({...v,id:workflowDigest({engineeringVersion,kind:v.kind,refs:v.refs,phases:v.phases})})};
+ const add=(v:Omit<Lead,"id">)=>{const id=workflowDigest({engineeringVersion,kind:v.kind,refs:v.refs,phases:v.phases});if(!leads.some(l=>l.id===id))leads.push({...v,id})};
  for(const d of dependencies){
   const downstream=c.rows.filter(r=>d.downstream.some(p=>p===r.phase)&&r.savedAnswer==="Conforms");
   // An upstream N/A is a human assessment, not an asserted missing technical check.
