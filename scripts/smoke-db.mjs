@@ -1825,7 +1825,9 @@ try {
    assert.equal(savedDraft.technicalVerified,false);
    const legacyGuide=await request("/api/audits/"+encodeURIComponent(orchestrationAuditId)+"/procedure/dialogue");
    assert.equal(legacyGuide.body.turns[0].id,narrativeSaved.body.turnId);
-   await signInAs("ci-viewer");
+   // The viewer fixture was intentionally disabled by an earlier security test.
+   // Use the active independent reviewer to exercise read-only API permissions.
+   await signInAs("ci-reviewer");
    assert.equal((await request(orchestrationRoot)).response.status,200);
    assert.equal((await request(orchestrationRoot,{method:"POST",body:JSON.stringify({...narrative,expectedRevision:updatedGuide.body.audit.revision})})).response.status,403);
    sessionCookie=adminCookie;
