@@ -1,3 +1,5 @@
+> **Current continuity:** PR #42 merged at `4640592` after both quality gates passed. v5.1 branch `feat/intelligent-audit-orchestration-v5.1` integrates narrative-driven local guidance into the ten-stage workspace. Read the latest MILESTONE_LOG.md section before continuing. Owner alone merges.
+
 > **Current continuity (2026-12-03):** Read [MILESTONE_LOG.md](MILESTONE_LOG.md) first. PR #40 is merged into main at `79a575ff`; v4.6 and v5.0 are combined on `feat/technical-assurance-improvement-v4.6`. The product now prioritizes a ten-stage guided workspace and methodology guide over standalone technical modules. The owner alone merges after both CI jobs pass. See the latest milestone log for implementation boundaries and next steps.
 
 > **Continuity update (2026-12-02): Start with [MILESTONE_LOG.md](MILESTONE_LOG.md) for verified PR status and the strategic v4.4 pivot away from recreating MountainsMap. This handoff contains the detailed historical architecture.**

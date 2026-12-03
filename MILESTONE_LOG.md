@@ -126,3 +126,7 @@ Branch `feat/technical-assurance-improvement-v4.6` from verified main `79a575ff`
 - Validation: expanded PostgreSQL HTTP smoke suite for guided stages, human-confirmed creation, revision checks, independent closure, stale context, immutable history and report readiness. Final CI and owner review required. No merge by assistant.
 
 Next major milestone after owner merges: v5.1 intelligent audit orchestration (contextual narrative mapping and adaptive interview within the unified workspace), then governed interoperability. Browser visual acceptance on the owner's local prototype remains necessary.
+
+## v5.1 — Intelligent Audit Orchestration (development branch)
+
+PR #42 passed both CI gates on `f4d173ea`, owner merged into main `4640592090814d3c30f9dfb3ab88e4c4d36cbfb1`. New branch `feat/intelligent-audit-orchestration-v5.1` adds integrated local narrative capture, adaptive requirement questions, exact-source draft observations, cross-stage queue and evidence alert prioritization directly in guided execution. Existing immutable procedure dialogue reused, no new migration. Explicit draft acceptance cannot overwrite existing content or issue a positive/negative assessment; revision and source-digest guards enforce this. Guidance is deterministic, not external AI. Existing specialist tools and human review boundary preserved. Final CI and owner merge required.
