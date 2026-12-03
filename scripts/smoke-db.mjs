@@ -1703,10 +1703,10 @@ try {
    expectedRevision:interviewAfter.body.audit.revision,questionId:gap.id,disposition:"EVIDENCE_REQUESTED"})});
   assert.equal(gapAnswer.response.status,201,JSON.stringify(gapAnswer.body));
   const improvementBoard=await request(improvementRoot);
-  const candidate=improvementBoard.body.candidates.find(c=>c.answer.id===gapAnswer.body.id);
-  assert.ok(candidate&&candidate.requirements.length);
+  const improvementCandidate=improvementBoard.body.candidates.find(c=>c.answer.id===gapAnswer.body.id);
+  assert.ok(improvementCandidate&&improvementCandidate.requirements.length);
   const planInput={expectedRevision:improvementBoard.body.audit.revision,questionId:gap.id,answerId:gapAnswer.body.id,
-   sourceDigest:gap.sourceDigest,requirementCode:candidate.requirements[0].code,title:"Synthetic processing rationale gap",
+   sourceDigest:gap.sourceDigest,requirementCode:improvementCandidate.requirements[0].code,title:"Synthetic processing rationale gap",
    findingDescription:"The synthetic source omits the technical justification for the processing choice.",
    severity:"MEDIUM",rationale:"Human reviewer identified a documentation improvement opportunity after inspecting the synthetic record.",
    action:"Document processing settings and independently review supporting evidence.",owner:"Synthetic engineer",dueDate:null};
@@ -1725,8 +1725,8 @@ try {
   const closureFile=await uploadWorkflowSource(smapId,"synthetic-closure-evidence.txt",
    "Synthetic closure record: processing rationale and independent evidence demonstration only.",planInput.requirementCode);
   const findingPath="/api/audits/"+encodeURIComponent(smapId)+"/findings/"+encodeURIComponent(plan.body.findingId);
-  const actionPath=findingPath+"/actions/"+encodeURIComponent(plan.body.actionId);
-  const actionVerified=await request(actionPath,{method:"PATCH",body:JSON.stringify({
+  const improvementActionPath=findingPath+"/actions/"+encodeURIComponent(plan.body.actionId);
+  const actionVerified=await request(improvementActionPath,{method:"PATCH",body:JSON.stringify({
    status:"VERIFIED",closureEvidence:closureFile.id,verifiedBy:"Synthetic action verifier"})});
   assert.equal(actionVerified.response.status,200,JSON.stringify(actionVerified.body));
   const findingClosed=await request(findingPath,{method:"PATCH",body:JSON.stringify({status:"CLOSED"})});
