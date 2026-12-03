@@ -106,6 +106,12 @@ export async function buildAuditReport(id:string){
    findings:audit.findings.filter(f=>f.requirementCode===r.code).map(f=>({id:f.id,title:f.title,description:f.description,severity:f.severity,status:f.status,
     actions:f.actions.map(a=>({description:a.description,owner:a.owner,dueDate:a.dueDate,status:a.status,closureEvidence:a.closureEvidence,verifiedBy:a.verifiedBy,verifiedAt:a.verifiedAt}))}))
   })),
+  numericalReplay:smap&&sufficiency?{
+   recordedReplays:sufficiency.metrics.numericalReplays,
+   latestSourceConsistent:sufficiency.metrics.numericalReplayCurrent,
+   operatorComparisonFlag:sufficiency.metrics.numericalComparisonFlag,
+   notice:"Descriptive height statistics, not ISO Ra/Rq/Sa/Sq or a conformity decision. Differences compare only identical user-declared descriptive metrics."
+  }:null,
   workflowAssurance:smap&&sufficiency?{
    originalFramework:"Analysis Workflow Assurance Protocol — WAP-2026.1",
    recordedReviews:sufficiency.metrics.workflowReviews,

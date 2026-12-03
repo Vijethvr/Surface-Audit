@@ -7,6 +7,7 @@ import {evidenceDigest} from "@/lib/evidence-vault";
 import type {SmapCriterion} from "@/lib/smap";
 import {summarizeMethodReview,type MethodRecord} from "@/lib/method-studio";
 import {projectWorkflowHistory,type WorkflowHistoryRecord} from "@/lib/workflow-assurance-state";
+import {replayDigest,replayInput,type ReplayResult} from "@/lib/measurement-replay";
 
 export const sufficiencyInput=z.object({
  expectedRevision:z.number().int().nonnegative(),
@@ -32,12 +33,26 @@ export function projectSufficiency(input:{
  audit:SufficientAudit;criteria:SmapCriterion[];assets:EvidenceFile[];references:EvidenceReference[];
  evidenceReviews:FileReview[];standardDecisions:Decision[];reviews:RecordReview[];
  methodReviews?:MethodRecord[];
- workflowReviews?:WorkflowHistoryRecord[]
+ workflowReviews?:WorkflowHistoryRecord[];
+ replayRecords?:Array<{id:string;assetId:string;sourceSha256:string;replayDigest:string;methodReviewId:string|null;methodSourceDigest:string|null;settings:unknown;result:unknown}>
 }){
  const {audit,criteria,assets,references,evidenceReviews,standardDecisions,reviews}=input;
  const sourceFiles=assets.map(a=>({id:a.id,sha256:a.sha256,valid:a.bytes.length===a.sizeBytes&&evidenceDigest(a.bytes)===a.sha256}));
  const methodPackages=(input.methodReviews??[]).map(r=>summarizeMethodReview(r,sourceFiles));
  const latestMethod=methodPackages[0]??null;
+ const replaySummaries=(input.replayRecords??[]).map(r=>{
+  const file=sourceFiles.find(a=>a.id===r.assetId);
+  const method=r.methodReviewId?methodPackages.find(m=>m.id===r.methodReviewId):null;
+  const settings=replayInput.omit({expectedRevision:true}).safeParse(r.settings);
+  const intact=settings.success&&replayDigest({sourceId:r.assetId,sourceSha256:r.sourceSha256,
+   input:settings.data,methodSourceDigest:r.methodSourceDigest,result:r.result as ReplayResult})===r.replayDigest;
+  const current=Boolean(file?.valid&&file.sha256===r.sourceSha256&&intact&&
+   (!r.methodReviewId||(method&&!method.stale&&!method.invalid&&method.id===latestMethod?.id&&method.sourceDigest===r.methodSourceDigest)));
+  return {id:r.id,assetId:r.assetId,replayDigest:r.replayDigest,current,
+   comparison:settings.success?(r.result as ReplayResult).reported?.withinTolerance??null:null};
+ });
+ const latestReplay=replaySummaries[0]??null;
+
  const workflow=projectWorkflowHistory({assets,methods:input.methodReviews??[],
   decisions:standardDecisions,reviews:input.workflowReviews??[]});
  const latestWorkflow=workflow.latest;
@@ -77,9 +92,10 @@ export function projectSufficiency(input:{
    assessment:answer,
    methodReview:methodReviewRelevant(req.phase)&&latestMethod?{id:latestMethod.id,sourceDigest:latestMethod.sourceDigest,
     stale:latestMethod.stale,invalid:latestMethod.invalid,conclusion:latestMethod.content?.conclusion}:null,
-   externalWorkflow:["P02","P06","P07","P08"].includes(req.phase)&&latestWorkflow?{
+   numericalReplay:["P06","P07"].includes(req.phase)&&latestReplay?latestReplay:null,
+   ...(["P02","P06","P07","P08"].includes(req.phase)&&latestWorkflow?{externalWorkflow:{
     id:latestWorkflow.id,sourceDigest:latestWorkflow.sourceDigest,stale:latestWorkflow.stale,
-    disposition:latestWorkflow.disposition,concerns:latestWorkflow.concernKinds}:null
+    disposition:latestWorkflow.disposition,concerns:latestWorkflow.concernKinds}}:{})
   });
   const last=reviews.filter(r=>r.requirementCode===req.code)
    .sort((a,b)=>b.createdAt.getTime()-a.createdAt.getTime()||b.id.localeCompare(a.id))[0]??null;
@@ -90,6 +106,7 @@ export function projectSufficiency(input:{
   const undecided=standards.filter(s=>!s.decision).map(s=>s.id);
   const blockers:string[]=[];
   if(methodReviewRelevant(req.phase)&&latestMethod?.stale)blockers.push("Latest measurement method package has stale or incomplete source linkage");
+  if(["P06","P07"].includes(req.phase)&&latestReplay&&!latestReplay.current)blockers.push("Latest numerical replay has stale or invalid source provenance; re-evaluate");
   if(["P02","P06","P07","P08"].includes(req.phase)&&latestWorkflow?.stale)
    blockers.push("External analysis workflow review no longer matches current source, method or governing standards");
   if(!identified)blockers.push("No requirement-specific procedure note or assessment observation identified");
@@ -125,6 +142,7 @@ export function projectSufficiency(input:{
    sourceDigest,procedureSha256,documents:docs,references:linkedRefs,
    methodReview:methodReviewRelevant(req.phase)&&latestMethod?{id:latestMethod.id,family:latestMethod.family,
     current:!latestMethod.stale&&!latestMethod.invalid,conclusion:latestMethod.content?.conclusion??"INVALID"}:null,
+   numericalReplay:["P06","P07"].includes(req.phase)?latestReplay:null,
    externalWorkflow:["P02","P06","P07","P08"].includes(req.phase)?latestWorkflow:null,
    sourceTurnCount:turns.filter(t=>t.requirementCode===req.code).length,
    undecidedStandards:undecided,blockers,suggestedQuestion,
@@ -139,7 +157,9 @@ export function projectSufficiency(input:{
   methodPackages:methodPackages.length,methodPackageCurrent:Boolean(latestMethod&&!latestMethod.stale&&!latestMethod.invalid),
   methodPackageReviewed:Boolean(latestMethod&&!latestMethod.stale&&!latestMethod.invalid&&latestMethod.content?.conclusion==="REVIEWED_WITH_LIMITATIONS"),
   workflowReviews:workflow.metrics.reviewCount,workflowReviewCurrent:workflow.metrics.current,
-  workflowNeedsClarification:workflow.metrics.needsClarification
+  workflowNeedsClarification:workflow.metrics.needsClarification,
+  numericalReplays:replaySummaries.length,numericalReplayCurrent:Boolean(latestReplay?.current),
+  numericalComparisonFlag:latestReplay?.comparison===false
  },notice:"Sufficiency states describe the documented review trail, not independent accreditation, validated measurement results or ISO conformity. VERIFIED means an authenticated operator explicitly attested to a technical check of a linked file against a criterion."};
 }
 export async function loadSufficiency(id:string){
@@ -151,7 +171,7 @@ export async function loadSufficiency(id:string){
  if(!template?.methodologyId?.startsWith("standard:smap-")||!Array.isArray(template.criteria)||
    !template.criteria.length||!template.criteria.every(c=>c.source==="ORIGINAL_SMAP_INTERPRETATION"))
   return {audit,board:null};
- const [assets,references,evidenceReviews,standardDecisions,reviews,methodReviews,workflowReviews]=await Promise.all([
+ const [assets,references,evidenceReviews,standardDecisions,reviews,methodReviews,workflowReviews,replayRecords]=await Promise.all([
   prisma.evidenceAsset.findMany({where:{auditId:id},select:{id:true,requirementCode:true,filename:true,mimeType:true,
    sha256:true,sizeBytes:true,bytes:true},orderBy:{createdAt:"asc"},take:40}),
   prisma.evidenceReference.findMany({where:{auditId:id},select:{id:true,requirementCode:true,reference:true,description:true},
@@ -160,12 +180,13 @@ export async function loadSufficiency(id:string){
   prisma.auditStandardDecision.findMany({where:{auditId:id},orderBy:[{createdAt:"desc"},{id:"desc"}],take:500}),
   prisma.technicalSufficiencyReview.findMany({where:{auditId:id},orderBy:[{createdAt:"desc"},{id:"desc"}],take:1000}),
   prisma.methodVerificationReview.findMany({where:{auditId:id},orderBy:[{createdAt:"desc"},{id:"desc"}],take:100}),
-  prisma.workflowAssuranceReview.findMany({where:{auditId:id},orderBy:[{createdAt:"desc"},{id:"desc"}],take:100})
+  prisma.workflowAssuranceReview.findMany({where:{auditId:id},orderBy:[{createdAt:"desc"},{id:"desc"}],take:100}),
+  prisma.measurementReplay.findMany({where:{auditId:id},orderBy:[{createdAt:"desc"},{id:"desc"}],take:100})
  ]);
  return {audit,board:projectSufficiency({audit,criteria:template.criteria,
   assets:assets.map(a=>({...a,bytes:Buffer.from(a.bytes)})),references,evidenceReviews,
-  standardDecisions,reviews,methodReviews,workflowReviews}),limits:{assets:assets.length,references:references.length,
+  standardDecisions,reviews,methodReviews,workflowReviews,replayRecords}),limits:{assets:assets.length,references:references.length,
    evidenceReviews:evidenceReviews.length,standards:standardDecisions.length,
-   reviews:reviews.length,methodReviews:methodReviews.length,workflowReviews:workflowReviews.length,
-   hasTruncatedHistory:assets.length===40||references.length===500||methodReviews.length===100||workflowReviews.length===100||evidenceReviews.length===1000||standardDecisions.length===500||reviews.length===1000}};
+   reviews:reviews.length,methodReviews:methodReviews.length,workflowReviews:workflowReviews.length,replayRecords:replayRecords.length,
+   hasTruncatedHistory:replayRecords.length===100||assets.length===40||references.length===500||methodReviews.length===100||workflowReviews.length===100||evidenceReviews.length===1000||standardDecisions.length===500||reviews.length===1000}};
 }

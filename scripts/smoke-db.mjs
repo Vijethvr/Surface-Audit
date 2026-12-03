@@ -1431,6 +1431,117 @@ try {
   const notSmapMethod=await request("/api/audits/"+encodeURIComponent(guidedId)+"/method-studio");
   assert.equal(notSmapMethod.response.status,409);
 
+
+  // v4.3: strict numerical surface-height replay, original-source integrity,
+  // profile/areal differentiation, elementary statistics and immutable output.
+  const replayRoot="/api/audits/"+encodeURIComponent(smapId)+"/data-replay";
+  const replayInitial=await request(replayRoot);
+  assert.equal(replayInitial.response.status,200,JSON.stringify(replayInitial.body));
+  assert.equal(replayInitial.body.mode,"PROFILE");
+  assert.equal(replayInitial.body.replays.length,0);
+  assert.equal(replayInitial.response.headers.get("cache-control"),"private, no-store");
+  const arealReplayRoot="/api/audits/"+encodeURIComponent(smapArealProject.body.auditIds[0])+"/data-replay";
+  const arealReplayInitial=await request(arealReplayRoot);
+  assert.equal(arealReplayInitial.response.status,200);
+  assert.equal(arealReplayInitial.body.mode,"AREAL");
+  async function uploadReplayCsv(auditId,contents,code,name){
+   const form=new FormData();form.append("requirementCode",code);
+   form.append("file",new Blob([Buffer.from(contents,"utf8")],{type:"text/plain"}),name);
+   const response=await fetch(base+"/api/audits/"+encodeURIComponent(auditId)+"/assets",{
+    method:"POST",headers:{Cookie:sessionCookie,Origin:base},body:form,signal:AbortSignal.timeout(20000)});
+   const body=await response.json();assert.equal(response.status,201,JSON.stringify(body));return body.asset;
+  }
+  const replayAsset=await uploadReplayCsv(smapId,"x,z\n0,0\n1,2\n2,0\n3,2\n",firstSuff.code,"synthetic-profile-heights.txt");
+  const replayBefore=await request(replayRoot);
+  const replayRequest={
+   expectedRevision:replayBefore.body.audit.revision,assetId:replayAsset.id,mode:"PROFILE",
+   processing:"MEAN_CENTER",xUnit:"mm",heightUnit:"µm",measurementId:"SYN-PROFILE-REPLAY",
+   methodReviewId:recordedMethod.body.id,
+   reportedMeanAbsolute:1,reportedRms:1,absoluteTolerance:0,
+   reviewerNote:"Deterministic replay of unfiltered illustrative heights, not standardized roughness or a conformance decision."
+  };
+  const incorrectMode=await request(replayRoot,{method:"POST",body:JSON.stringify({...replayRequest,mode:"AREAL"})});
+  assert.equal(incorrectMode.response.status,400);
+  const wrongReplaySource=await request(replayRoot,{method:"POST",body:JSON.stringify({...replayRequest,assetId:"invalid-asset-id"})});
+  assert.equal(wrongReplaySource.response.status,400);
+  const firstReplay=await request(replayRoot,{method:"POST",body:JSON.stringify(replayRequest)});
+  assert.equal(firstReplay.response.status,201,JSON.stringify(firstReplay.body));
+  assert.equal(firstReplay.body.result.count,4);
+  assert.equal(firstReplay.body.result.meanAbsolute,1);
+  assert.equal(firstReplay.body.result.rms,1);
+  assert.equal(firstReplay.body.result.peakToValley,2);
+  assert.equal(firstReplay.body.result.reported.withinTolerance,true);
+  assert.ok(firstReplay.body.result.caveat.includes("NOT standardized Ra/Rq/Sa/Sq"));
+  assert.equal(firstReplay.body.result.preview.length,4);
+  const replayStaleWrite=await request(replayRoot,{method:"POST",body:JSON.stringify(replayRequest)});
+  assert.equal(replayStaleWrite.response.status,409);
+  const replayAfter=await request(replayRoot);
+  assert.equal(replayAfter.body.replays.length,1);
+  assert.equal(replayAfter.body.replays[0].stale,false,JSON.stringify(replayAfter.body.replays[0]));
+  assert.equal(replayAfter.body.replays[0].provenanceIntact,true);
+  const replaySuff=await request(suffRoot);
+  assert.equal(replaySuff.body.metrics.numericalReplays,1);
+  assert.equal(replaySuff.body.metrics.numericalReplayCurrent,true);
+  assert.equal(replaySuff.body.metrics.verified,0,"Numerical replay must not auto-verify SMAP criteria");
+  const replayReport=await request("/api/audits/"+encodeURIComponent(smapId)+"/report");
+  assert.equal(replayReport.body.report.numericalReplay.recordedReplays,1);
+  assert.equal(replayReport.body.report.numericalReplay.latestSourceConsistent,true);
+  const replayDatasetCases=[
+   ["x,z\n0,0\n0,3\n",422],
+   ["x,z\n0,0\n2,1\n3,2\n",422],
+   ["x,z\n0,0\n1,NaN\n",422],
+   ["x,z\n0,0\n1,0\n1,2\n",422]
+  ];
+  for(const [contents,code] of replayDatasetCases){
+   const badAsset=await uploadReplayCsv(smapId,contents,firstSuff.code,"bad-synthetic-height-source.txt");
+   const before=await request(replayRoot);
+   const invalid=await request(replayRoot,{method:"POST",body:JSON.stringify({...replayRequest,
+    expectedRevision:before.body.audit.revision,assetId:badAsset.id,methodReviewId:null})});
+   assert.equal(invalid.response.status,code,JSON.stringify(invalid.body));
+  }
+  const profileLeastSquares=await request(replayRoot,{method:"POST",body:JSON.stringify({
+   ...replayRequest,expectedRevision:(await request(replayRoot)).body.audit.revision,
+   processing:"LEAST_SQUARES",reportedMeanAbsolute:null,reportedRms:null,methodReviewId:null
+  })});
+  assert.equal(profileLeastSquares.response.status,201,JSON.stringify(profileLeastSquares.body));
+  assert.ok(Math.abs(profileLeastSquares.body.result.coefficients.slopeX-0.4)<1e-10);
+  assert.ok(Math.abs(profileLeastSquares.body.result.meanAbsolute-0.8)<1e-10);
+  assert.ok(Math.abs(profileLeastSquares.body.result.rms-Math.sqrt(0.8))<1e-10);
+  const arealCsv=await uploadReplayCsv(smapArealProject.body.auditIds[0],
+   "x,y,z\n0,0,0\n1,0,0\n0,1,0\n1,1,4\n",
+   arealReplayInitial.body.assets[0]?.requirementCode??arealView.body.phases[0].criteria[0].code,
+   "synthetic-areal-heights.txt");
+  const arealBase=(await request(arealReplayRoot)).body;
+  const arealInput={
+   ...replayRequest,expectedRevision:arealBase.audit.revision,
+   assetId:arealCsv.id,mode:"AREAL",processing:"MEAN_CENTER",
+   measurementId:"SYN-AREAL-REPLAY",methodReviewId:null,
+   reportedMeanAbsolute:1.5,reportedRms:Math.sqrt(3),absoluteTolerance:1e-10
+  };
+  const arealRecorded=await request(arealReplayRoot,{method:"POST",body:JSON.stringify(arealInput)});
+  assert.equal(arealRecorded.response.status,201,JSON.stringify(arealRecorded.body));
+  assert.equal(arealRecorded.body.result.meanAbsolute,1.5);
+  assert.ok(Math.abs(arealRecorded.body.result.rms-Math.sqrt(3))<1e-10);
+  assert.equal(arealRecorded.body.result.grid.x,2);
+  assert.equal(arealRecorded.body.result.grid.y,2);
+  const arealPlane=await request(arealReplayRoot,{method:"POST",body:JSON.stringify({
+   ...arealInput,expectedRevision:arealRecorded.body.revision,
+   processing:"LEAST_SQUARES",reportedMeanAbsolute:null,reportedRms:null
+  })});
+  assert.equal(arealPlane.response.status,201,JSON.stringify(arealPlane.body));
+  assert.ok(Math.abs(arealPlane.body.result.rms-1)<1e-10);
+  const rawReplayHistory=await request("/api/audits/"+encodeURIComponent(smapId)+"/events");
+  assert.ok(rawReplayHistory.body.events.some(e=>e.action==="MEASUREMENT_DATA_REPLAYED"));
+  const immutableReplay=new IntegrityPrismaClient();
+  try{
+   await assert.rejects(immutableReplay.measurementReplay.update({where:{id:firstReplay.body.id},
+    data:{sourceSha256:"f".repeat(64)}}),/history is append-only|constraint|P2004/i);
+   await assert.rejects(immutableReplay.measurementReplay.delete({where:{id:firstReplay.body.id}}),
+    /history is append-only|constraint|P2004/i);
+  }finally{await immutableReplay.$disconnect()}
+  const unsupportedReplay=await request("/api/audits/"+encodeURIComponent(guidedId)+"/data-replay");
+  assert.equal(unsupportedReplay.response.status,409);
+
   // v4.4 independent analysis-workflow assurance: original report custody,
   // vendor-neutral transcribed processing history, documented gaps, human
   // review, source/context staleness and append-only database protection.
@@ -1618,6 +1729,8 @@ try {
   assert.equal((await request(smapRoot)).response.status,401);
   assert.equal((await request(suffRoot)).response.status,401);
   assert.equal((await request(methodRoot)).response.status,401);
+  assert.equal((await request(replayRoot)).response.status,401);
+  assert.equal((await request(replayRoot,{method:"POST",body:"{}"})).response.status,401);
   assert.equal((await request(workflowRoot)).response.status,401);
   assert.equal((await request(interviewRoot)).response.status,401);
   assert.equal((await request(interviewRoot,{method:"POST",body:"{}"})).response.status,401);

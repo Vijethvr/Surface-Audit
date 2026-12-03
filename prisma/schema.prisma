@@ -43,6 +43,7 @@ model Audit {
   standardDecisions AuditStandardDecision[]
   sufficiencyReviews TechnicalSufficiencyReview[]
   methodVerificationReviews MethodVerificationReview[]
+  measurementReplays MeasurementReplay[]
   workflowAssuranceReviews WorkflowAssuranceReview[]
   technicalInterviewAnswers TechnicalInterviewAnswer[]
   createdAt  DateTime     @default(now())
@@ -455,4 +456,23 @@ model TechnicalInterviewAnswer {
  createdAt DateTime @default(now())
  @@index([auditId,createdAt])
  @@index([workflowReviewId,questionId])
+}
+
+// Audited, immutable deterministic replay of a bounded original TXT dataset.
+// A numerical replay does not establish a standards-compliant surface parameter.
+model MeasurementReplay {
+ id String @id @default(cuid())
+ auditId String
+ audit Audit @relation(fields:[auditId],references:[id],onDelete:Restrict)
+ assetId String
+ sourceSha256 String
+ replayDigest String
+ methodReviewId String?
+ methodSourceDigest String?
+ settings Json
+ result Json
+ reviewer String
+ createdAt DateTime @default(now())
+ @@index([auditId,createdAt])
+ @@index([assetId])
 }
