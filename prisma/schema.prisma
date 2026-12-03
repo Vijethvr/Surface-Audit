@@ -46,6 +46,8 @@ model Audit {
   measurementReplays MeasurementReplay[]
   workflowAssuranceReviews WorkflowAssuranceReview[]
   technicalInterviewAnswers TechnicalInterviewAnswer[]
+  technicalImprovementPlans TechnicalImprovementPlan[]
+  technicalImprovementReviews TechnicalImprovementReview[]
   createdAt  DateTime     @default(now())
   updatedAt  DateTime     @updatedAt
 
@@ -475,4 +477,38 @@ model MeasurementReplay {
  createdAt DateTime @default(now())
  @@index([auditId,createdAt])
  @@index([assetId])
+}
+
+model TechnicalImprovementPlan {
+ id String @id @default(cuid())
+ auditId String
+ audit Audit @relation(fields:[auditId],references:[id],onDelete:Restrict)
+ questionId String
+ answerId String
+ workflowReviewId String
+ sourceDigest String
+ requirementCode String
+ findingId String @unique
+ actionId String @unique
+ sourceTrail Json
+ rationale String
+ actor String
+ createdAt DateTime @default(now())
+ @@unique([auditId,answerId])
+ @@index([auditId,createdAt])
+}
+model TechnicalImprovementReview {
+ id String @id @default(cuid())
+ auditId String
+ audit Audit @relation(fields:[auditId],references:[id],onDelete:Restrict)
+ planId String
+ basisDigest String
+ closureAssetId String
+ closureSha256 String
+ disposition String
+ rationale String
+ actor String
+ createdAt DateTime @default(now())
+ @@index([auditId,createdAt])
+ @@index([planId,createdAt])
 }
