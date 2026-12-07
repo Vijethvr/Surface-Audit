@@ -50,6 +50,7 @@ export async function POST(request:Request,ctx:{params:Promise<{id:string}>}){
  const sources=data.sources.filter(s=>v.sourceIds.includes(s.id)).map(({label:_,truncated:__,...s})=>s);
  if(criteria.length!==v.requirementCodes.length||sources.length!==v.sourceIds.length)return fail("Unknown or unavailable selected source or criterion",400);
  if(sources.reduce((sum,s)=>sum+s.text.length,0)>maxChars)return fail("Selected text exceeds 24,000 characters",400);
+ if(Object.keys(v.expectedBasis).length!==sources.length||sources.some(s=>v.expectedBasis[s.id]!==s.sha256))return fail("Selected source differs from preview; reload.");
  const basis=sourceBasis(criteria,sources);
  const before=await prisma.audit.findUnique({where:{id},select:{revision:true}});
  if(before?.revision!==v.expectedRevision)return fail("Audit changed before analysis; reload.");

@@ -1832,6 +1832,31 @@ try {
    const narrativeSaved=await request(orchestrationRoot,{method:"POST",body:JSON.stringify(narrative)});
    assert.equal(narrativeSaved.response.status,201,JSON.stringify(narrativeSaved.body));
    assert.equal((await request(orchestrationRoot,{method:"POST",body:JSON.stringify(narrative)})).response.status,409);
+   // v5.3: preview is local, explicit consent and source binding precede any provider call.
+   {
+    const aiRoot="/api/audits/"+encodeURIComponent(orchestrationAuditId)+"/technical-assistant";
+    const preview=await request(aiRoot);
+    assert.equal(preview.response.status,200,JSON.stringify(preview.body));
+    assert.equal(preview.body.enabled,false);
+    assert.equal(preview.body.canAnalyze,true);
+    const source=preview.body.sources.find(s=>s.id==="note:"+narrativeSaved.body.turnId);
+    assert.ok(source);
+    assert.equal(source.text,narrative.text);
+    assert.match(source.sha256,/^[a-f0-9]{64}$/);
+    const analysis={expectedRevision:preview.body.revision,requirementCodes:[target.code],sourceIds:[source.id],expectedBasis:{[source.id]:source.sha256},allowExternal:true};
+    const post=payload=>request(aiRoot,{method:"POST",body:JSON.stringify(payload)});
+    assert.equal((await post({...analysis,allowExternal:false})).response.status,403);
+    assert.equal((await post({...analysis,expectedRevision:analysis.expectedRevision-1})).response.status,409);
+    assert.equal((await post({...analysis,sourceIds:["note:unknown"]})).response.status,400);
+    assert.equal((await post({...analysis,requirementCodes:["INVALID"]})).response.status,400);
+    assert.equal((await post({...analysis,expectedBasis:{[source.id]:"f".repeat(64)}})).response.status,409);
+    assert.equal((await post(analysis)).response.status,503);
+    assert.equal((await request(aiRoot)).body.revision,preview.body.revision);
+    await signInAs("ci-reviewer");
+    assert.equal((await request(aiRoot)).body.canAnalyze,false);
+    assert.equal((await post(analysis)).response.status,403);
+    sessionCookie=adminCookie;
+   }
    const mappedGuide=await request(orchestrationRoot);
    const mapped=mappedGuide.body.rows.find(r=>r.code===target.code);
    assert.ok(mapped.draftEligible);
@@ -1877,6 +1902,7 @@ try {
   assert.equal((await request("/api/templates")).response.status,401);
   assert.equal((await request("/api/projects")).response.status,401);
   assert.equal((await request("/api/methodologies")).response.status,401);
+  assert.equal((await request("/api/audits/"+encodeURIComponent(smapArealProject.body.auditIds[0])+"/technical-assistant")).response.status,401);
   assert.equal((await request("/api/audits/"+encodeURIComponent(smapArealProject.body.auditIds[0])+"/orchestration")).response.status,401);
   assert.equal((await request(guidedRoot)).response.status,401);
   assert.equal((await request(procedureRoot+"/analyze",{method:"POST",body:"{}"})).response.status,401);
