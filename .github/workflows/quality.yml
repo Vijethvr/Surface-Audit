@@ -102,6 +102,8 @@ jobs:
         env:
           DATABASE_URL: postgresql://surfaceaudit_app_ci:ci_only_app_password@127.0.0.1:5432/surface_audit_ci?schema=public
         run: node scripts/check-db-privileges.mjs
+      - name: Install local PDF text extraction utilities
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
       - name: Validate audit persistence over HTTP under restricted DB account
         env:
           DATABASE_URL: postgresql://surfaceaudit_app_ci:ci_only_app_password@127.0.0.1:5432/surface_audit_ci?schema=public

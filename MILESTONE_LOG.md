@@ -140,3 +140,7 @@ PR #43 validated on `03c544e0` (push and PR CI successful) and merged by owner a
 ## v5.3 — Optional AI-assisted technical investigation
 
 PR #44 passed final push and PR CI on `856866ce`, owner merged at `5f70dbcc`. Branch `feat/ai-technical-assistant-v5.3` adds ATA-2026.1, a separately enabled, server-side model integration with explicit per-request operator consent, exact selected local text and criterion previews, source ID and SHA-256 binding, frozen requirement validation, bounded context, read-only suggestions and revision/source rechecks. AI output must reference exact source substrings and known requirement codes, and remains unverified. Local deterministic guide remains default; no key is needed offline. TXT and saved notes only; native PDF/image interpretation and live provider validation deferred. No new migration or automatic assessment. Final CI and owner merge required.
+
+## v5.4 — Local document intelligence
+
+Baseline v5.3 PR #45 merged at `3832eedf`. DIP-2026.1 adds bounded Poppler PDF extraction, physical page numbering, original and derived text hashes, local document previews, topic-to-stage screening and opt-in PDF page selection in AI review. Original evidence and assessments remain unchanged. No migration. Poppler is optional for local operation; absent utilities and unextractable documents explicitly require manual review. CI installs Poppler for regression fixtures. OCR and live model testing deferred; final CI and owner merge required.

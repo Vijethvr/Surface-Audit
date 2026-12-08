@@ -1047,6 +1047,39 @@ try {
   assert.equal(textAsset.response.status,201,JSON.stringify(textAsset.body));
   const syntheticPdf=await uploadGuided(pdfBytes,"application/pdf",secondRequirement,"synthetic-calibration-note.pdf");
   assert.equal(syntheticPdf.response.status,201,JSON.stringify(syntheticPdf.body));
+  // A real two-page PDF with an explicit cross-reference table; no external fixture dependency.
+  function twoPagePdf(){
+   const stream=t=>"BT /F1 12 Tf 50 700 Td ("+t+") Tj ET\n";
+   const one=stream("Calibration certificate CERT-2027-101");
+   const two=stream("Gaussian filter cutoff and Ra parameter");
+   const objects=["<< /Type /Catalog /Pages 2 0 R >>","<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>","<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 6 0 R >>","<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 7 0 R >>","<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>","<< /Length "+Buffer.byteLength(one)+" >>\nstream\n"+one+"endstream","<< /Length "+Buffer.byteLength(two)+" >>\nstream\n"+two+"endstream"];
+   let pdf="%PDF-1.4\n";const offsets=[0];for(let i=0;i<objects.length;i++){offsets.push(Buffer.byteLength(pdf));pdf+=(i+1)+" 0 obj\n"+objects[i]+"\nendobj\n"}
+   const xref=Buffer.byteLength(pdf);pdf+="xref\n0 8\n0000000000 65535 f \n"+offsets.slice(1).map(o=>String(o).padStart(10,"0")+" 00000 n \n").join("")+"trailer\n<< /Size 8 /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF\n";return Buffer.from(pdf);
+  }
+  const realPdf=await uploadGuided(twoPagePdf(),"application/pdf",secondRequirement,"two-page-report.pdf");
+  assert.equal(realPdf.response.status,201,JSON.stringify(realPdf.body));
+  const realId=realPdf.body.asset.id;
+  const realRoot="/api/audits/"+encodeURIComponent(guidedId)+"/assets/"+encodeURIComponent(realId)+"/document";
+  const extracted=await request(realRoot);
+  assert.equal(extracted.response.status,200,JSON.stringify(extracted.body));
+  assert.equal(extracted.body.state,"EXTRACTED",JSON.stringify(extracted.body));
+  assert.equal(extracted.body.pageCount,2);
+  assert.deepEqual(extracted.body.pages.map(p=>p.page),[1,2]);
+  assert.match(extracted.body.pages[0].text,/CERT-2027-101/);
+  assert.match(extracted.body.pages[1].text,/Gaussian filter/);
+  assert.ok(extracted.body.leads.some(l=>l.page===1&&l.topic==="CALIBRATION"));
+  assert.ok(extracted.body.leads.some(l=>l.page===2&&l.topic==="PROCESSING"));
+  assert.equal(extracted.body.assetSha256,realPdf.body.asset.sha256);
+  const pdfAiRoot="/api/audits/"+encodeURIComponent(guidedId)+"/technical-assistant";
+  const pdfPreview=await request(pdfAiRoot+"?pdfAssetId="+encodeURIComponent(realId));
+  assert.equal(pdfPreview.response.status,200,JSON.stringify(pdfPreview.body));
+  const pageSource=pdfPreview.body.sources.find(s=>s.id==="pdf:"+realId+":2");
+  assert.ok(pageSource);assert.equal(pageSource.page,2);assert.equal(pageSource.text,extracted.body.pages[1].text);
+  assert.equal(pageSource.originalSha256,extracted.body.assetSha256);
+  const pdfAnalysis={expectedRevision:pdfPreview.body.revision,requirementCodes:[secondRequirement],sourceIds:[pageSource.id],pdfAssetId:realId,expectedBasis:{[pageSource.id]:pageSource.sha256},allowExternal:true};
+  assert.equal((await request(pdfAiRoot,{method:"POST",body:JSON.stringify({...pdfAnalysis,expectedBasis:{[pageSource.id]:"0".repeat(64)}})})).response.status,409);
+  assert.equal((await request(pdfAiRoot,{method:"POST",body:JSON.stringify(pdfAnalysis)})).response.status,503);
+  assert.equal((await request(pdfAiRoot+"?pdfAssetId=unknown")).response.status,404);
   const evidenceScreen=await request(sourceRoot);
   assert.equal(evidenceScreen.response.status,200,JSON.stringify(evidenceScreen.body));
   const sourceRow=evidenceScreen.body.rows.find(r=>r.code===firstRequirement);
@@ -1063,6 +1096,11 @@ try {
   assert.equal(pdfDoc.status,"MANUAL_DOCUMENT_REVIEW");
   assert.equal(pdfDoc.readable,false);
   assert.equal(pdfDoc.excerpt,"");
+  const documentRoot="/api/audits/"+encodeURIComponent(guidedId)+"/assets/"+encodeURIComponent(syntheticPdf.body.asset.id)+"/document";
+  const badDocument=await request(documentRoot);
+  assert.equal(badDocument.response.status,200,JSON.stringify(badDocument.body));
+  assert.equal(badDocument.body.state,"EXTRACTION_FAILED");
+  assert.deepEqual(badDocument.body.pages,[]);
   assert.equal(evidenceScreen.body.metrics.potentialContradictions,1);
   const reviewBody={expectedRevision:evidenceScreen.body.audit.revision,
     requirementCode:firstRequirement,assetId:sourceDoc.id,assetSha256:sourceDoc.sha256,
