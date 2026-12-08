@@ -1063,6 +1063,11 @@ try {
   assert.equal(pdfDoc.status,"MANUAL_DOCUMENT_REVIEW");
   assert.equal(pdfDoc.readable,false);
   assert.equal(pdfDoc.excerpt,"");
+  const documentRoot="/api/audits/"+encodeURIComponent(guidedAuditId)+"/assets/"+encodeURIComponent(syntheticPdf.body.asset.id)+"/document";
+  const badDocument=await request(documentRoot);
+  assert.equal(badDocument.response.status,200,JSON.stringify(badDocument.body));
+  assert.equal(badDocument.body.state,"EXTRACTION_FAILED");
+  assert.deepEqual(badDocument.body.pages,[]);
   assert.equal(evidenceScreen.body.metrics.potentialContradictions,1);
   const reviewBody={expectedRevision:evidenceScreen.body.audit.revision,
     requirementCode:firstRequirement,assetId:sourceDoc.id,assetSha256:sourceDoc.sha256,

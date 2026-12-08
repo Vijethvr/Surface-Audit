@@ -25,7 +25,7 @@ async function utility(command:"pdfinfo"|"pdftotext",args:string[],bytes:Uint8Ar
  });
 }
 export async function extractPdf(asset:SourceAsset):Promise<Projection>{
- const base={version:documentVersion,assetSha256:asset.sha256,pageCount:null,pages:[],partial:false} as const;
+ const base={version:documentVersion,assetSha256:asset.sha256,pageCount:null,partial:false} as const;
  if(asset.bytes.length!==asset.sizeBytes||evidenceDigest(asset.bytes)!==asset.sha256)return {...base,pages:[],state:"INTEGRITY_ALERT",reason:"Original evidence checksum or length mismatch."};
  if(asset.mimeType!=="application/pdf"||asset.bytes.length>maxEvidenceBytes||asset.bytes.length<8)return {...base,pages:[],state:"MANUAL_REVIEW",reason:"Only bounded original PDF files are supported."};
  if(active)return {...base,pages:[],state:"EXTRACTION_UNAVAILABLE",reason:"Another document extraction is active; retry manually."};

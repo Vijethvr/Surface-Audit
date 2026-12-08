@@ -1,3 +1,5 @@
+> **Current continuity:** v5.3 PR #45 merged at `3832eedf`. v5.4 branch `feat/document-intelligence-v5.4` adds local PDF previews and optional page-based AI review with provenance; Poppler on PATH is needed for extraction. No migration. Final CI and owner merge required.
+
 > **Current continuity:** v5.2 PR #44 merged at `5f70dbcc`. v5.3 branch `feat/ai-technical-assistant-v5.3` implements optional read-only model investigations with selected text previews and one-request consent. Default disabled; synthetic data only. See MILESTONE_LOG.md. Final CI and owner merge required.
 
 > **Current continuity:** v5.1 PR #43 merged at `91a09093`. v5.2 branch `feat/engineering-intelligence-v5.2` removes invented dashboard metrics and integrates EIR engineering investigations plus bounded real portfolio evidence counts. See MILESTONE_LOG.md. Final CI and owner merge required.

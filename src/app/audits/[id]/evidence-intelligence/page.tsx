@@ -1,6 +1,7 @@
 "use client";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
+import DocumentReview from "@/components/document-review";
 type Document={
  id:string;filename:string;mimeType:string;sha256:string;sizeBytes:number;
  status:string;reason:string;integrity:boolean;readable:boolean;matchedIdentifiers:string[];
@@ -88,6 +89,7 @@ export default function EvidenceIntelligence({params}:{params:Promise<{id:string
       <span className={"evi-signal "+(asset.possibleContradiction||!asset.integrity?"caution":"")}>{pretty(asset.status)}</span></div>
      <p>{asset.reason}{asset.matchedIdentifiers.length?" · Matching identifiers: "+asset.matchedIdentifiers.join(", "):""}</p>
      {asset.excerpt&&<blockquote>{asset.excerpt}</blockquote>}
+     {asset.mimeType==="application/pdf"&&<DocumentReview key={asset.id+":"+data.audit.revision} auditId={id} assetId={asset.id} revision={data.audit.revision}/>}
      <p className="evi-hash">SHA-256 · {asset.sha256}</p>
      {asset.lastReview&&<div className="evi-existing"><strong>{asset.lastReview.stale?"Needs renewed review":"Latest operator review"}:</strong> {pretty(asset.lastReview.disposition)} · {asset.lastReview.reviewedBy}<p>{asset.lastReview.rationale}</p></div>}
      <div className="evi-file-actions"><a href={"/api/audits/"+encodeURIComponent(id)+"/assets/"+encodeURIComponent(asset.id)}>Download original evidence</a>
